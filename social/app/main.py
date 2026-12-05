@@ -13,6 +13,7 @@ from sqlalchemy.orm import declarative_base, sessionmaker, Session
 SECRET = os.environ["JWT_SECRET"]
 INTERNAL_KEY = os.getenv("INTERNAL_KEY", "")
 CONTENT_URL = os.getenv("CONTENT_URL", "http://content:8000")
+NOTIFICATIONS_URL = os.getenv("NOTIFICATIONS_URL", "http://notifications:8000")
 
 engine = create_engine(os.getenv("DATABASE_URL", "sqlite:////data/social.db"),
                        connect_args={"check_same_thread": False})
@@ -148,6 +149,28 @@ def push_score(post_id: int):
         pass
 
 
+def notify(user_id: int, type_: str, text: str, from_id: int | None = None,
+           post_id: int | None = None):
+    try:
+        httpx.post(f"{NOTIFICATIONS_URL}/internal/notifications",
+                   json={"userId": user_id, "type": type_, "text": text,
+                         "fromUserId": from_id, "postId": post_id},
+                   headers={"X-Internal-Key": INTERNAL_KEY}, timeout=2.0)
+    except httpx.HTTPError:
+        pass
+
+
+def notify_post_author(post_id: int, type_: str, text: str, from_id: int):
+    try:
+        r = httpx.get(f"{CONTENT_URL}/posts/{post_id}/author", timeout=2.0)
+        if r.status_code != 200:
+            return
+        author_id = r.json()["authorId"]
+    except (httpx.HTTPError, ValueError, KeyError):
+        return
+    notify(author_id, type_, text, from_id, post_id)
+
+
 @app.get("/health")
 def health():
     return {"status": "ok"}
@@ -155,12 +178,15 @@ def health():
 
 # ---------- follows ----------
 @app.post("/follows/{user_id}", status_code=201)
-def follow(user_id: int, me: dict = Depends(current_user), db: Session = Depends(get_db)):
+def follow(user_id: int, bg: BackgroundTasks, me: dict = Depends(current_user),
+           db: Session = Depends(get_db)):
     if user_id == me["id"]:
         raise HTTPException(400, "You cannot follow yourself")
     if not db.query(Follow).filter_by(follower_id=me["id"], followed_id=user_id).first():
         db.add(Follow(follower_id=me["id"], followed_id=user_id))
         db.commit()
+        bg.add_task(notify, user_id, "follow",
+                    f"{me['username']} started following you", me["id"])
     return {"following": True}
 
 
@@ -199,6 +225,8 @@ def like(post_id: int, bg: BackgroundTasks, me: dict = Depends(current_user),
         db.add(Like(user_id=me["id"], post_id=post_id))
         db.commit()
         bg.add_task(push_score, post_id)
+        bg.add_task(notify_post_author, post_id, "like",
+                    f"{me['username']} liked your post", me["id"])
     return {"liked": True, "likes": count(db, Like, Like.post_id == post_id)}
 
 
@@ -239,6 +267,8 @@ def add_comment(post_id: int, body: CommentIn, bg: BackgroundTasks,
     db.commit()
     db.refresh(c)
     bg.add_task(push_score, post_id)
+    bg.add_task(notify_post_author, post_id, "comment",
+                f"{me['username']} commented on your post", me["id"])
     return comment_out(c)
 
 
@@ -342,7 +372,8 @@ def share_out(s: Share) -> dict:
 
 
 @app.post("/shares", status_code=201)
-def share_post(body: ShareIn, me: dict = Depends(current_user), db: Session = Depends(get_db)):
+def share_post(body: ShareIn, bg: BackgroundTasks, me: dict = Depends(current_user),
+               db: Session = Depends(get_db)):
     if body.toUserId == me["id"]:
         raise HTTPException(400, "You cannot share with yourself")
     s = Share(post_id=body.postId, from_user_id=me["id"], from_username=me["username"],
@@ -350,6 +381,8 @@ def share_post(body: ShareIn, me: dict = Depends(current_user), db: Session = De
     db.add(s)
     db.commit()
     db.refresh(s)
+    bg.add_task(notify, body.toUserId, "share",
+                f"{me['username']} shared a post with you", me["id"], body.postId)
     return share_out(s)
 
 

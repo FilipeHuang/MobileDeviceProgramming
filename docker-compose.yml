@@ -23,4 +23,31 @@ services:
     environment:
       DATABASE_URL: sqlite:////data/social.db
       CONTENT_URL: http://content:8000
+      NOTIFICATIONS_URL: http://notifications:8000
     volumes: ["./data/social:/data"]
+
+  notifications:
+    build: ./notifications
+    ports: ["8004:8000"]
+    env_file: .env
+    environment:
+      DATABASE_URL: sqlite:////data/notifications.db
+    volumes: ["./data/notifications:/data"]
+
+  messaging:
+    build: ./messaging
+    ports: ["8005:8000"]
+    env_file: .env
+    environment:
+      DATABASE_URL: sqlite:////data/messaging.db
+      NOTIFICATIONS_URL: http://notifications:8000
+    volumes: ["./data/messaging:/data"]
+
+  farming:
+    build: ./farming
+    ports: ["8006:8000"]
+    env_file: .env
+    environment:
+      DATABASE_URL: sqlite:////data/farming.db
+      NOTIFICATIONS_URL: http://notifications:8000
+    volumes: ["./data/farming:/data"]

@@ -195,6 +195,14 @@ def list_posts(category: str | None = None, sort: str = "recent", search: str = 
     return serialize(posts, db)
 
 
+@app.get("/posts/{post_id}/author")
+def post_author(post_id: int, db: Session = Depends(get_db)):
+    p = db.get(Post, post_id)
+    if not p:
+        raise HTTPException(404, "Post not found")
+    return {"authorId": p.author_id}
+
+
 @app.get("/posts/{post_id}")
 def get_post(post_id: int, db: Session = Depends(get_db)):
     p = db.get(Post, post_id)
