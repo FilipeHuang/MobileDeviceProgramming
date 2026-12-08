@@ -57,7 +57,7 @@ interface FarmApi {
     suspend fun myFarm(): FarmData
 
     @GET("users/{id}/farm")
-    suspend fun visitFarm(@Path("id") id: Int): FarmData
+    suspend fun visitFarm(@Path("id") id: Int): List<Plot>
 
     @GET("inventory")
     suspend fun inventory(): Map<String, Int>

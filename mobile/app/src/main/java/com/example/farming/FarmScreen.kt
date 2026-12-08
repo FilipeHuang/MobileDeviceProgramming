@@ -50,6 +50,26 @@ fun FarmScreen(vm: FarmViewModel, userId: Int) {
             }
         }
 
+        vm.visitedUserId?.let { vid ->
+            Text("Visiting user #" + vid)
+            Row {
+                Button(onClick = { vm.visit(vid) }) { Text("Refresh") }
+                Button(onClick = { vm.closeVisit() }) { Text("Close") }
+            }
+            if (vm.visitedPlots.isEmpty()) Text("No plots growing there")
+            vm.visitedPlots.forEach { p ->
+                Column(modifier = Modifier.padding(top = 4.dp)) {
+                    if (p.ready) {
+                        Text("#" + p.id + " " + p.crop + ": ready" +
+                                (if (p.stolen > 0) " (stolen: " + p.stolen + ")" else ""))
+                        Button(onClick = { vm.steal(p.id) }) { Text("Steal") }
+                    } else {
+                        Text("#" + p.id + " " + p.crop + ": " + p.secondsLeft + "s left")
+                    }
+                }
+            }
+        }
+
         if (vm.lastAction.isNotEmpty()) Text(vm.lastAction)
 
         Text("Open trades: " + vm.rawTrades)
