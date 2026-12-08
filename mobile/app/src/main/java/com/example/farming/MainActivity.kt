@@ -21,6 +21,7 @@ class MainActivity : ComponentActivity() {
     private val health: HealthViewModel by viewModels()
     private val auth: AuthViewModel by viewModels()
     private val profile: ProfileViewModel by viewModels()
+    private val search: SearchViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,6 +40,7 @@ class MainActivity : ComponentActivity() {
                             Text("Logged in as " + user.username)
                             Button(onClick = { auth.logout() }) { Text("Log out") }
                             ProfileScreen(user, profile)
+                            SearchScreen(search)
                             Button(onClick = { health.check() }) { Text("Check services") }
                             health.results.entries.forEach {
                                 Text(it.key + ": " + it.value)
