@@ -42,7 +42,7 @@ class MainActivity : ComponentActivity() {
                             Text("Logged in as " + user.username)
                             Button(onClick = { auth.logout() }) { Text("Log out") }
                             ProfileScreen(user, profile)
-                            SearchScreen(search)
+                            SearchScreen(search, user.id)
                             FeedScreen(feed, social, user.id)
                             Button(onClick = { health.check() }) { Text("Check services") }
                             health.results.entries.forEach {

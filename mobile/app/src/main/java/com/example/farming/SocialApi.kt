@@ -34,4 +34,13 @@ interface SocialApi {
 
     @DELETE("comments/{id}")
     suspend fun deleteComment(@Path("id") id: Int)
+
+    @POST("follows/{id}")
+    suspend fun follow(@Path("id") id: Int)
+
+    @DELETE("follows/{id}")
+    suspend fun unfollow(@Path("id") id: Int)
+
+    @GET("users/{id}/following")
+    suspend fun following(@Path("id") id: Int): List<Int>
 }
