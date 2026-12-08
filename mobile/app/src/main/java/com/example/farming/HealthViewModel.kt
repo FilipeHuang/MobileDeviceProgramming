@@ -16,17 +16,7 @@ class HealthViewModel : ViewModel() {
     var results by mutableStateOf<Map<String, String>>(emptyMap())
         private set
 
-    private val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(30, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .build()
-
-    private val api: HealthApi = Retrofit.Builder()
-        .baseUrl("http://localhost:8001/")
-        .client(client)
-        .addConverterFactory(GsonConverterFactory.create())
-        .build()
-        .create(HealthApi::class.java)
+    private val api: HealthApi = ApiClient.create("users", HealthApi::class.java)
 
     fun check() {
         viewModelScope.launch {

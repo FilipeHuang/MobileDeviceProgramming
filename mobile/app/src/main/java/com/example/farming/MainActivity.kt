@@ -13,24 +13,28 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import okhttp3.OkHttpClient
-import java.util.concurrent.TimeUnit
 
 class MainActivity : ComponentActivity() {
 
-    private val vm: HealthViewModel by viewModels()
+    private val health: HealthViewModel by viewModels()
+    private val auth: AuthViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    Column(modifier = Modifier.padding(24.dp)) {
-                        Button(onClick = { vm.check() }) {
-                            Text("Check services")
-                        }
-                        vm.results.entries.forEach { entry ->
-                            Text(entry.key + ": " + entry.value)
+                    val user = auth.currentUser
+                    if (user == null) {
+                        AuthScreen(auth)
+                    } else {
+                        Column(modifier = Modifier.padding(24.dp)) {
+                            Text("Logged in as " + user.username)
+                            Button(onClick = { auth.logout() }) { Text("Log out") }
+                            Button(onClick = { health.check() }) { Text("Check services") }
+                            health.results.entries.forEach {
+                                Text(it.key + ": " + it.value)
+                            }
                         }
                     }
                 }

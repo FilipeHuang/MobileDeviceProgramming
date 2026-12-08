@@ -1,0 +1,49 @@
+package com.example.farming
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
+
+class AuthViewModel : ViewModel() {
+
+    private val repo = UsersRepository()
+
+    var loading by mutableStateOf(false)
+        private set
+    var error by mutableStateOf<String?>(null)
+        private set
+    var currentUser by mutableStateOf<User?>(null)
+        private set
+
+    fun login(username: String, password: String) {
+        viewModelScope.launch {
+            loading = true
+            error = null
+            repo.login(username.trim(), password)
+                .onSuccess { currentUser = it }
+                .onFailure { error = it.message }
+            loading = false
+        }
+    }
+
+    fun register(username: String, password: String) {
+        viewModelScope.launch {
+            loading = true
+            error = null
+            repo.register(username.trim(), password)
+                .onSuccess { login(username, password) }
+                .onFailure {
+                    error = it.message
+                    loading = false
+                }
+        }
+    }
+
+    fun logout() {
+        repo.logout()
+        currentUser = null
+    }
+}
