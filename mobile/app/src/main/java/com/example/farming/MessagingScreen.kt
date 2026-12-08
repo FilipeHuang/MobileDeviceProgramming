@@ -21,7 +21,12 @@ fun MessagingScreen(vm: MessagingViewModel, userId: Int) {
 
     LaunchedEffect(userId) {
         vm.reset()
+        otherId = ""
         vm.load()
+    }
+
+    LaunchedEffect(vm.openUserId) {
+        vm.openUserId?.let { otherId = it.toString() }
     }
 
     Column(modifier = Modifier.padding(top = 16.dp)) {
@@ -36,10 +41,7 @@ fun MessagingScreen(vm: MessagingViewModel, userId: Int) {
                             (if (c.unread > 0) " (" + c.unread + " new)" else "") +
                             ": " + (c.lastMessage?.text ?: "")
                 )
-                Button(onClick = {
-                    otherId = c.userId.toString()
-                    vm.openThread(c.userId)
-                }) { Text("Open chat") }
+                Button(onClick = { vm.openThread(c.userId) }) { Text("Open chat") }
             }
         }
 
@@ -67,7 +69,7 @@ fun MessagingScreen(vm: MessagingViewModel, userId: Int) {
             label = { Text("Message") }
         )
         Button(onClick = {
-            val id = otherId.toIntOrNull()
+            val id = vm.openUserId ?: otherId.toIntOrNull()
             if (id != null && text.isNotBlank()) {
                 vm.send(id, text)
                 text = ""

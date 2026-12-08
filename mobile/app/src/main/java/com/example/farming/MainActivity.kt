@@ -46,7 +46,7 @@ class MainActivity : ComponentActivity() {
                             MessagingScreen(messaging, user.id)
                             NotificationsScreen(notifications)
                             ProfileScreen(user, profile)
-                            SearchScreen(search, user.id)
+                            SearchScreen(search, user.id) { messaging.openThread(it) }
                             FeedScreen(feed, social, user.id)
                             Button(onClick = { health.check() }) { Text("Check services") }
                             health.results.entries.forEach {

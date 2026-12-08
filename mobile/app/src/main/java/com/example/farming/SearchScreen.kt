@@ -15,7 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun SearchScreen(vm: SearchViewModel, myId: Int) {
+fun SearchScreen(vm: SearchViewModel, myId: Int, onMessage: (Int) -> Unit) {
     var query by remember { mutableStateOf("") }
 
     LaunchedEffect(myId) { vm.loadFollowing(myId) }
@@ -39,6 +39,7 @@ fun SearchScreen(vm: SearchViewModel, myId: Int) {
                     } else {
                         Button(onClick = { vm.follow(u.id, myId) }) { Text("Follow") }
                     }
+                    Button(onClick = { onMessage(u.id) }) { Text("Message") }
                 }
             }
         }
