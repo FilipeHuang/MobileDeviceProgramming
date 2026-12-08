@@ -27,6 +27,7 @@ class MainActivity : ComponentActivity() {
     private val notifications: NotificationsViewModel by viewModels()
     private val messaging: MessagingViewModel by viewModels()
     private val farm: FarmViewModel by viewModels()
+    private val trades: TradesViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -45,6 +46,7 @@ class MainActivity : ComponentActivity() {
                             Text("Logged in as " + user.username)
                             Button(onClick = { auth.logout() }) { Text("Log out") }
                             FarmScreen(farm, user.id)
+                            TradesScreen(trades, user.id)
                             MessagingScreen(messaging, user.id)
                             NotificationsScreen(notifications)
                             ProfileScreen(user, profile)
