@@ -1,0 +1,68 @@
+package com.example.farming
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+
+@Composable
+fun FarmScreen(vm: FarmViewModel, userId: Int) {
+    LaunchedEffect(userId) {
+        vm.reset()
+        vm.loadAll()
+    }
+
+    Column(modifier = Modifier.padding(top = 16.dp)) {
+        Text("Farm")
+        Button(onClick = { vm.loadAll() }) { Text("Refresh farm") }
+
+        Text("Inventory")
+        if (vm.inventory.isEmpty()) Text("Empty")
+        vm.inventory.entries.forEach { Text(it.key + ": " + it.value) }
+
+        Text("Plant a crop")
+        Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+            vm.crops.entries.forEach { c ->
+                Button(onClick = { vm.plant(c.key) }) {
+                    Text(c.key + " (" + c.value.seconds + "s)")
+                }
+            }
+        }
+
+        Text("My plots")
+        if (vm.plots.isEmpty()) Text("No plots growing")
+        vm.plots.forEach { p ->
+            Column(modifier = Modifier.padding(top = 4.dp)) {
+                if (p.ready) {
+                    Text("#" + p.id + " " + p.crop + ": ready" +
+                            (if (p.stolen > 0) " (stolen: " + p.stolen + ")" else ""))
+                    Button(onClick = { vm.harvest(p.id) }) { Text("Harvest") }
+                } else {
+                    Text("#" + p.id + " " + p.crop + ": " + p.secondsLeft + "s left")
+                }
+            }
+        }
+
+        if (vm.lastAction.isNotEmpty()) Text(vm.lastAction)
+
+        Text("Open trades: " + vm.rawTrades)
+
+        Text("Recent events")
+        vm.events.forEach { e ->
+            Text(
+                e.username + " " + e.type +
+                        (if (e.crop != null) " " + e.quantity + " " + e.crop else "") +
+                        (if (e.targetUsername != null) " -> " + e.targetUsername else "")
+            )
+        }
+
+        vm.error?.let { Text("Error: " + it) }
+    }
+}
