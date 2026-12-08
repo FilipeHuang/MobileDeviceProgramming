@@ -23,6 +23,7 @@ class MainActivity : ComponentActivity() {
     private val profile: ProfileViewModel by viewModels()
     private val search: SearchViewModel by viewModels()
     private val feed: FeedViewModel by viewModels()
+    private val social: SocialViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,7 +43,7 @@ class MainActivity : ComponentActivity() {
                             Button(onClick = { auth.logout() }) { Text("Log out") }
                             ProfileScreen(user, profile)
                             SearchScreen(search)
-                            FeedScreen(feed, user.id)
+                            FeedScreen(feed, social, user.id)
                             Button(onClick = { health.check() }) { Text("Check services") }
                             health.results.entries.forEach {
                                 Text(it.key + ": " + it.value)

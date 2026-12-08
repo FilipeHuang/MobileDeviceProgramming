@@ -18,10 +18,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun FeedScreen(vm: FeedViewModel, currentUserId: Int) {
+fun FeedScreen(vm: FeedViewModel, social: SocialViewModel, currentUserId: Int) {
     var text by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("General") }
     var tags by remember { mutableStateOf("") }
+    var commentText by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) { vm.load() }
 
@@ -68,6 +69,7 @@ fun FeedScreen(vm: FeedViewModel, currentUserId: Int) {
 
         if (vm.loading) Text("Loading...")
         vm.error?.let { Text("Error: " + it) }
+        social.error?.let { Text("Error: " + it) }
 
         vm.posts.forEach { post ->
             Column(modifier = Modifier.padding(top = 12.dp)) {
@@ -77,8 +79,42 @@ fun FeedScreen(vm: FeedViewModel, currentUserId: Int) {
                     Text(post.tags.joinToString(" ") { "#" + it })
                 }
                 Text("Likes " + post.likes + "  Comments " + post.comments + "  Views " + post.views)
-                if (post.authorId == currentUserId) {
-                    Button(onClick = { vm.deletePost(post.id) }) { Text("Delete") }
+
+                Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                    Button(onClick = { social.like(post.id) { vm.load() } }) { Text("Like") }
+                    Button(onClick = { social.unlike(post.id) { vm.load() } }) { Text("Unlike") }
+                    Button(onClick = {
+                        if (social.openPostId == post.id) social.closeComments()
+                        else social.openComments(post.id)
+                    }) { Text("Comments") }
+                    if (post.authorId == currentUserId) {
+                        Button(onClick = { vm.deletePost(post.id) }) { Text("Delete") }
+                    }
+                }
+
+                if (social.openPostId == post.id) {
+                    Column(modifier = Modifier.padding(start = 12.dp)) {
+                        social.comments.forEach { c ->
+                            Text(c.username + ": " + c.text)
+                            if (c.userId == currentUserId) {
+                                Button(onClick = {
+                                    social.deleteComment(c.id) { vm.load() }
+                                }) { Text("Delete comment") }
+                            }
+                        }
+                        OutlinedTextField(
+                            value = commentText,
+                            onValueChange = { if (it.length <= 500) commentText = it },
+                            label = { Text("Write a comment") }
+                        )
+                        Button(
+                            enabled = commentText.isNotBlank(),
+                            onClick = {
+                                social.addComment(commentText.trim()) { vm.load() }
+                                commentText = ""
+                            }
+                        ) { Text("Send comment") }
+                    }
                 }
             }
         }
