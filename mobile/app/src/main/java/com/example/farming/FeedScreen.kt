@@ -1,0 +1,86 @@
+package com.example.farming
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+
+@Composable
+fun FeedScreen(vm: FeedViewModel, currentUserId: Int) {
+    var text by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("General") }
+    var tags by remember { mutableStateOf("") }
+
+    LaunchedEffect(Unit) { vm.load() }
+
+    Column(modifier = Modifier.padding(top = 16.dp)) {
+        Text("Feed")
+
+        Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+            Button(onClick = { vm.selectCategory(null) }) { Text("All") }
+            vm.categories.forEach {
+                Button(onClick = { vm.selectCategory(it) }) { Text(it) }
+            }
+        }
+        Text("Filter: " + (vm.selectedCategory ?: "All"))
+
+        Text("New post")
+        OutlinedTextField(
+            value = text,
+            onValueChange = { if (it.length <= 1000) text = it },
+            label = { Text("Text (1-1000)") }
+        )
+        Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+            vm.categories.forEach {
+                Button(onClick = { category = it }) { Text(it) }
+            }
+        }
+        Text("Category: " + category)
+        OutlinedTextField(
+            value = tags,
+            onValueChange = { tags = it },
+            label = { Text("Tags, comma separated (max 5)") }
+        )
+        Button(
+            enabled = text.isNotBlank(),
+            onClick = {
+                val tagList = tags.split(",")
+                    .map { it.trim().removePrefix("#") }
+                    .filter { it.isNotEmpty() }
+                    .take(5)
+                vm.createPost(text.trim(), category, tagList)
+                text = ""
+                tags = ""
+            }
+        ) { Text("Post") }
+
+        if (vm.loading) Text("Loading...")
+        vm.error?.let { Text("Error: " + it) }
+
+        vm.posts.forEach { post ->
+            Column(modifier = Modifier.padding(top = 12.dp)) {
+                Text(post.authorUsername + " in " + post.category)
+                Text(post.text)
+                if (post.tags.isNotEmpty()) {
+                    Text(post.tags.joinToString(" ") { "#" + it })
+                }
+                Text("Likes " + post.likes + "  Comments " + post.comments + "  Views " + post.views)
+                if (post.authorId == currentUserId) {
+                    Button(onClick = { vm.deletePost(post.id) }) { Text("Delete") }
+                }
+            }
+        }
+    }
+}
