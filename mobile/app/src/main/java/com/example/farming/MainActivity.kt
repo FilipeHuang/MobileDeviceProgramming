@@ -24,6 +24,7 @@ class MainActivity : ComponentActivity() {
     private val search: SearchViewModel by viewModels()
     private val feed: FeedViewModel by viewModels()
     private val social: SocialViewModel by viewModels()
+    private val notifications: NotificationsViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,6 +42,7 @@ class MainActivity : ComponentActivity() {
                         ) {
                             Text("Logged in as " + user.username)
                             Button(onClick = { auth.logout() }) { Text("Log out") }
+                            NotificationsScreen(notifications)
                             ProfileScreen(user, profile)
                             SearchScreen(search, user.id)
                             FeedScreen(feed, social, user.id)
