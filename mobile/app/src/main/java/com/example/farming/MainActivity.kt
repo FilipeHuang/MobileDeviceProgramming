@@ -7,6 +7,8 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -18,6 +20,7 @@ class MainActivity : ComponentActivity() {
 
     private val health: HealthViewModel by viewModels()
     private val auth: AuthViewModel by viewModels()
+    private val profile: ProfileViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -28,9 +31,14 @@ class MainActivity : ComponentActivity() {
                     if (user == null) {
                         AuthScreen(auth)
                     } else {
-                        Column(modifier = Modifier.padding(24.dp)) {
+                        Column(
+                            modifier = Modifier
+                                .padding(24.dp)
+                                .verticalScroll(rememberScrollState())
+                        ) {
                             Text("Logged in as " + user.username)
                             Button(onClick = { auth.logout() }) { Text("Log out") }
+                            ProfileScreen(user, profile)
                             Button(onClick = { health.check() }) { Text("Check services") }
                             health.results.entries.forEach {
                                 Text(it.key + ": " + it.value)
