@@ -23,7 +23,8 @@ fun FeedScreen(
     social: SocialViewModel,
     currentUserId: Int,
     readOnly: Boolean = false,
-    favorites: FavoritesViewModel? = null
+    favorites: FavoritesViewModel? = null,
+    shares: SharesViewModel? = null
 ) {
     var text by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("General") }
@@ -31,6 +32,8 @@ fun FeedScreen(
     var commentText by remember { mutableStateOf("") }
     var searchText by remember { mutableStateOf("") }
     var savePostId by remember { mutableStateOf<Int?>(null) }
+    var sharePostId by remember { mutableStateOf<Int?>(null) }
+    var shareQuery by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) { vm.load() }
 
@@ -98,6 +101,10 @@ fun FeedScreen(
         if (vm.loading) Text("Loading...")
         vm.error?.let { Text("Error: " + it) }
         social.error?.let { Text("Error: " + it) }
+        shares?.let {
+            if (it.message.isNotEmpty()) Text(it.message)
+            it.error?.let { e -> Text("Error: " + e) }
+        }
 
         vm.posts.forEach { post ->
             Column(modifier = Modifier.padding(top = 12.dp)) {
@@ -122,6 +129,18 @@ fun FeedScreen(
                             savePostId = if (savePostId == post.id) null else post.id
                         }) { Text("Save to list") }
                     }
+                    if (!readOnly && shares != null) {
+                        Button(onClick = {
+                            if (sharePostId == post.id) {
+                                sharePostId = null
+                                shares.clearUsers()
+                            } else {
+                                sharePostId = post.id
+                                shareQuery = ""
+                                shares.clearUsers()
+                            }
+                        }) { Text("Share") }
+                    }
                     if (!readOnly && post.authorId == currentUserId) {
                         Button(onClick = { vm.deletePost(post.id) }) { Text("Delete") }
                     }
@@ -138,6 +157,25 @@ fun FeedScreen(
                                     savePostId = null
                                 }) { Text(l.name) }
                             }
+                        }
+                    }
+                }
+
+                if (shares != null && sharePostId == post.id) {
+                    Column(modifier = Modifier.padding(start = 12.dp)) {
+                        OutlinedTextField(
+                            value = shareQuery,
+                            onValueChange = { shareQuery = it },
+                            label = { Text("Search user to share with") }
+                        )
+                        Button(onClick = {
+                            shares.searchUsers(shareQuery, currentUserId)
+                        }) { Text("Find user") }
+                        shares.userResults.forEach { u ->
+                            Button(onClick = {
+                                shares.share(post.id, u.id, u.username)
+                                sharePostId = null
+                            }) { Text("Send to " + u.username) }
                         }
                     }
                 }

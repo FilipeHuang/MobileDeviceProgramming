@@ -29,6 +29,7 @@ class MainActivity : ComponentActivity() {
     private val farm: FarmViewModel by viewModels()
     private val trades: TradesViewModel by viewModels()
     private val favorites: FavoritesViewModel by viewModels()
+    private val shares: SharesViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,7 +71,14 @@ class MainActivity : ComponentActivity() {
                                 { farm.visit(it) }
                             )
                             FavoritesScreen(favorites, user.id)
-                            FeedScreen(feed, social, user.id, favorites = favorites)
+                            SharesScreen(shares, user.id)
+                            FeedScreen(
+                                feed,
+                                social,
+                                user.id,
+                                favorites = favorites,
+                                shares = shares
+                            )
                             Button(onClick = { health.check() }) { Text("Check services") }
                             health.results.entries.forEach {
                                 Text(it.key + ": " + it.value)
