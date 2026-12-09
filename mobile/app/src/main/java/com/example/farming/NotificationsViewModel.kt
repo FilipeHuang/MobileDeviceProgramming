@@ -1,5 +1,6 @@
 package com.example.farming
 
+import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -10,6 +11,9 @@ import kotlinx.coroutines.launch
 class NotificationsViewModel : ViewModel() {
 
     private val api = ApiClient.create("notifications", NotificationsApi::class.java)
+
+    private val seenIds = mutableSetOf<Int>()
+    private var primed = false
 
     var items by mutableStateOf<List<AppNotification>>(emptyList())
         private set
@@ -28,6 +32,35 @@ class NotificationsViewModel : ViewModel() {
                 unread = api.unreadCount().unread
             } catch (e: Exception) {
                 error = e.message ?: "Could not load notifications"
+            }
+        }
+    }
+
+    fun resetPolling() {
+        seenIds.clear()
+        primed = false
+        items = emptyList()
+        unread = 0
+    }
+
+    fun poll(context: Context) {
+        viewModelScope.launch {
+            try {
+                val unreadList = api.list(unreadOnly = true, limit = 30)
+                if (!primed) {
+                    seenIds.addAll(unreadList.map { it.id })
+                    primed = true
+                } else {
+                    val fresh = unreadList.filter { it.id !in seenIds }
+                    fresh.forEach {
+                        NotificationHelper.show(context, it.id, "Farming", it.text)
+                        seenIds.add(it.id)
+                    }
+                    if (fresh.isNotEmpty()) load()
+                }
+                unread = api.unreadCount().unread
+            } catch (e: Exception) {
+                // Silent: polling must never disturb the user when offline.
             }
         }
     }
