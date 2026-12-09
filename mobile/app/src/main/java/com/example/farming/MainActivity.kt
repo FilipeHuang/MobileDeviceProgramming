@@ -30,6 +30,7 @@ class MainActivity : ComponentActivity() {
     private val trades: TradesViewModel by viewModels()
     private val favorites: FavoritesViewModel by viewModels()
     private val shares: SharesViewModel by viewModels()
+    private val dashboard: DashboardViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,6 +65,7 @@ class MainActivity : ComponentActivity() {
                             MessagingScreen(messaging, user.id)
                             NotificationsScreen(notifications)
                             ProfileScreen(user, profile)
+                            DashboardScreen(dashboard, user.id)
                             SearchScreen(
                                 search,
                                 user.id,

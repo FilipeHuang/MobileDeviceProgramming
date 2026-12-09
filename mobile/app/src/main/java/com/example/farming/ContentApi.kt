@@ -18,11 +18,15 @@ interface ContentApi {
         @Query("category") category: String? = null,
         @Query("sort") sort: String = "recent",
         @Query("search") search: String = "",
+        @Query("authorId") authorId: Int? = null,
         @Query("limit") limit: Int = 50
     ): List<Post>
 
     @GET("posts/{id}")
     suspend fun post(@Path("id") id: Int): Post
+
+    @GET("users/{id}/stats")
+    suspend fun userStats(@Path("id") id: Int): UserStats
 
     @POST("posts")
     suspend fun createPost(@Body body: PostCreate): ResponseBody
