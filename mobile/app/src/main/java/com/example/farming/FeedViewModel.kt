@@ -17,6 +17,11 @@ import okhttp3.RequestBody.Companion.toRequestBody
 class FeedViewModel : ViewModel() {
 
     private val api = ApiClient.create("content", ContentApi::class.java)
+    private val socialApi = ApiClient.create("social", SocialApi::class.java)
+
+    private var interestsUserId: Int? = null
+    private var followedIds: List<Int> = emptyList()
+    private var myCategories: List<String> = emptyList()
 
     var loading by mutableStateOf(false)
         private set
@@ -43,15 +48,48 @@ class FeedViewModel : ViewModel() {
             error = null
             try {
                 if (categories.isEmpty()) categories = api.categories()
+                val forYou = sort == "foryou" && interestsUserId != null
                 posts = api.posts(
                     category = selectedCategory,
-                    sort = sort,
-                    search = search
+                    sort = if (sort == "foryou" && !forYou) "popular" else sort,
+                    search = search,
+                    followed = if (forYou) followedIds.joinToString(",") else null,
+                    categories = if (forYou) myCategories.joinToString(",") else null,
+                    userId = if (forYou) interestsUserId else null
                 )
             } catch (e: Exception) {
                 error = e.message ?: "Could not load posts"
             }
             loading = false
+        }
+    }
+
+    fun setUser(userId: Int) {
+        interestsUserId = userId
+    }
+
+    fun clearUser() {
+        interestsUserId = null
+        followedIds = emptyList()
+        myCategories = emptyList()
+        if (sort == "foryou") sort = "popular"
+    }
+
+    fun selectForYou() {
+        val uid = interestsUserId ?: return
+        sort = "foryou"
+        viewModelScope.launch {
+            followedIds = try {
+                socialApi.following(uid)
+            } catch (e: Exception) {
+                emptyList()
+            }
+            myCategories = try {
+                api.posts(authorId = uid, limit = 50).map { it.category }.distinct()
+            } catch (e: Exception) {
+                emptyList()
+            }
+            load()
         }
     }
 

@@ -24,7 +24,10 @@ interface ContentApi {
         @Query("sort") sort: String = "recent",
         @Query("search") search: String = "",
         @Query("authorId") authorId: Int? = null,
-        @Query("limit") limit: Int = 50
+        @Query("limit") limit: Int = 50,
+        @Query("followed") followed: String? = null,
+        @Query("categories") categories: String? = null,
+        @Query("userId") userId: Int? = null
     ): List<Post>
 
     @GET("posts/{id}")

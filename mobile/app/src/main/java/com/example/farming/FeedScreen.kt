@@ -88,6 +88,9 @@ fun FeedScreen(
         if (uri != null) vm.attachPhoto(context, uri)
     }
 
+    LaunchedEffect(currentUserId, readOnly) {
+        if (readOnly) vm.clearUser() else vm.setUser(currentUserId)
+    }
     LaunchedEffect(Unit) { vm.load() }
 
     Column(modifier = Modifier.padding(top = 16.dp)) {
@@ -101,9 +104,12 @@ fun FeedScreen(
         }
         Text("Filter: " + (vm.selectedCategory ?: "All"))
 
-        Row {
+        Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
             Button(onClick = { vm.selectSort("recent") }) { Text("Recent") }
             Button(onClick = { vm.selectSort("popular") }) { Text("Popular") }
+            if (!readOnly) {
+                Button(onClick = { vm.selectForYou() }) { Text("For you") }
+            }
         }
         Text("Sort: " + vm.sort)
         OutlinedTextField(

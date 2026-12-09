@@ -188,9 +188,18 @@ def create_post(body: PostCreate, user: dict = Depends(current_user),
     return serialize([p], db)[0]
 
 
+FOLLOWED_BONUS = 20
+CATEGORY_BONUS = 10
+
+
+def parse_ids(value: str) -> set[int]:
+    return {int(x) for x in value.split(",") if x.strip().isdigit()}
+
+
 @app.get("/posts")
 def list_posts(category: str | None = None, sort: str = "recent", search: str = "",
                authorId: int | None = None, tag: str | None = None,
+               followed: str = "", categories: str = "", userId: int | None = None,
                limit: int = 20, offset: int = 0, db: Session = Depends(get_db)):
     q = db.query(Post)
     if category:
@@ -202,11 +211,29 @@ def list_posts(category: str | None = None, sort: str = "recent", search: str = 
     if tag:
         q = q.filter(Post.id.in_(
             db.query(Tag.post_id).filter(Tag.name == tag.lstrip("#").lower())))
+    start = max(offset, 0)
+    size = min(max(limit, 1), 50)
+    if sort == "foryou":
+        followed_ids = parse_ids(followed)
+        liked_cats = {c.strip() for c in categories.split(",") if c.strip() in CATEGORIES}
+        candidates = q.order_by(Post.created_at.desc()).limit(300).all()
+
+        def rank(p: Post):
+            bonus = 0
+            if p.author_id != userId:
+                if p.author_id in followed_ids:
+                    bonus += FOLLOWED_BONUS
+                if p.category in liked_cats:
+                    bonus += CATEGORY_BONUS
+            return (-(p.score + bonus), -p.created_at.timestamp())
+
+        candidates.sort(key=rank)
+        return serialize(candidates[start:start + size], db)
     if sort == "popular":
         q = q.order_by(Post.score.desc(), Post.views.desc(), Post.created_at.desc())
     else:
         q = q.order_by(Post.created_at.desc())
-    posts = q.offset(max(offset, 0)).limit(min(max(limit, 1), 50)).all()
+    posts = q.offset(start).limit(size).all()
     return serialize(posts, db)
 
 
