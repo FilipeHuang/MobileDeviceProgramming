@@ -118,8 +118,8 @@ class MainActivity : ComponentActivity() {
                                         SearchScreen(
                                             search,
                                             user.id,
-                                            { messaging.openThread(it) },
-                                            { farm.visit(it) }
+                                            { messaging.openThread(it); tab = 3 },
+                                            { farm.visit(it); tab = 2 }
                                         )
                                         Button(onClick = { health.check() }) {
                                             Text("Check services")

@@ -72,8 +72,6 @@ fun FarmScreen(vm: FarmViewModel, userId: Int) {
 
         if (vm.lastAction.isNotEmpty()) Text(vm.lastAction)
 
-        Text("Open trades: " + vm.rawTrades)
-
         Text("Recent events")
         vm.events.forEach { e ->
             Text(
