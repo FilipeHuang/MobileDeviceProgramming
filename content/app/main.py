@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy import (create_engine, Column, Integer, Float, String, DateTime,
                         ForeignKey, event, func)
+from sqlalchemy import text as sql_text
 from sqlalchemy.orm import declarative_base, sessionmaker, Session
 
 SECRET = os.environ["JWT_SECRET"]
@@ -42,6 +43,8 @@ class Post(Base):
     score = Column(Integer, default=0)
     likes = Column(Integer, default=0)
     comments = Column(Integer, default=0)
+    rating_sum = Column(Integer, default=0)
+    rating_count = Column(Integer, default=0)
     lat = Column(Float, nullable=True)
     lon = Column(Float, nullable=True)
     farm_event_id = Column(Integer, nullable=True)
@@ -57,6 +60,13 @@ class Tag(Base):
 
 
 Base.metadata.create_all(engine)
+
+with engine.begin() as conn:
+    existing = [row[1] for row in conn.execute(sql_text("PRAGMA table_info(posts)"))]
+    for col in ("rating_sum", "rating_count"):
+        if col not in existing:
+            conn.execute(sql_text("ALTER TABLE posts ADD COLUMN " + col + " INTEGER DEFAULT 0"))
+
 app = FastAPI(title="Content service")
 app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 
@@ -101,7 +111,10 @@ def serialize(posts, db: Session) -> list[dict]:
     return [{"id": p.id, "authorId": p.author_id, "authorUsername": p.author_username,
              "text": p.text, "category": p.category, "photoUrl": p.photo_url or "",
              "tags": tags.get(p.id, []), "views": p.views, "score": p.score,
-             "likes": p.likes, "comments": p.comments, "lat": p.lat, "lon": p.lon,
+             "likes": p.likes, "comments": p.comments,
+             "ratingAvg": round((p.rating_sum or 0) / p.rating_count, 1) if p.rating_count else 0,
+             "ratingCount": p.rating_count or 0,
+             "lat": p.lat, "lon": p.lon,
              "farmEventId": p.farm_event_id, "tradeId": p.trade_id,
              "createdAt": p.created_at.isoformat() + "Z"} for p in posts]
 
@@ -120,6 +133,8 @@ class PostCreate(BaseModel):
 class ScoreIn(BaseModel):
     likes: int = Field(ge=0)
     comments: int = Field(ge=0)
+    ratingSum: int = Field(default=0, ge=0)
+    ratingCount: int = Field(default=0, ge=0)
 
 
 @app.get("/health")
@@ -237,17 +252,22 @@ def update_score(post_id: int, body: ScoreIn, x_internal_key: str = Header(defau
     if not p:
         raise HTTPException(404, "Post not found")
     p.likes, p.comments = body.likes, body.comments
-    p.score = body.likes * 2 + body.comments * 3
+    p.rating_sum, p.rating_count = body.ratingSum, body.ratingCount
+    p.score = body.likes * 2 + body.comments * 3 + body.ratingSum
     db.commit()
     return {"score": p.score}
 
 
 @app.get("/users/{user_id}/stats")
 def user_stats(user_id: int, db: Session = Depends(get_db)):
-    n, views, likes, comments = db.query(
+    n, views, likes, comments, r_sum, r_count = db.query(
         func.count(Post.id),
         func.coalesce(func.sum(Post.views), 0),
         func.coalesce(func.sum(Post.likes), 0),
         func.coalesce(func.sum(Post.comments), 0),
+        func.coalesce(func.sum(Post.rating_sum), 0),
+        func.coalesce(func.sum(Post.rating_count), 0),
     ).filter(Post.author_id == user_id).one()
-    return {"posts": n, "views": views, "likes": likes, "comments": comments}
+    return {"posts": n, "views": views, "likes": likes, "comments": comments,
+            "ratingAvg": round(r_sum / r_count, 1) if r_count else 0,
+            "ratingCount": r_count}

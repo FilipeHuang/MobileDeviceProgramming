@@ -46,6 +46,15 @@ class Like(Base):
     __table_args__ = (UniqueConstraint("user_id", "post_id"),)
 
 
+class Rating(Base):
+    __tablename__ = "ratings"
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, nullable=False)
+    post_id = Column(Integer, index=True, nullable=False)
+    stars = Column(Integer, nullable=False)
+    __table_args__ = (UniqueConstraint("user_id", "post_id"),)
+
+
 class Comment(Base):
     __tablename__ = "comments"
     id = Column(Integer, primary_key=True)
@@ -134,16 +143,25 @@ def count(db, model, *conds) -> int:
     return db.query(func.count(model.id)).filter(*conds).scalar() or 0
 
 
+def rating_totals(db, post_id: int):
+    r_count = count(db, Rating, Rating.post_id == post_id)
+    r_sum = db.query(func.coalesce(func.sum(Rating.stars), 0)).filter(
+        Rating.post_id == post_id).scalar() or 0
+    return int(r_sum), r_count
+
+
 def push_score(post_id: int):
     db = SessionLocal()
     try:
         likes = count(db, Like, Like.post_id == post_id)
         comments = count(db, Comment, Comment.post_id == post_id)
+        r_sum, r_count = rating_totals(db, post_id)
     finally:
         db.close()
     try:
         httpx.patch(f"{CONTENT_URL}/posts/{post_id}/score",
-                    json={"likes": likes, "comments": comments},
+                    json={"likes": likes, "comments": comments,
+                          "ratingSum": r_sum, "ratingCount": r_count},
                     headers={"X-Internal-Key": INTERNAL_KEY}, timeout=2.0)
     except httpx.HTTPError:
         pass
@@ -243,9 +261,67 @@ def unlike(post_id: int, bg: BackgroundTasks, me: dict = Depends(current_user),
 def post_stats(post_id: int, me: dict | None = Depends(optional_user),
                db: Session = Depends(get_db)):
     liked = bool(me and db.query(Like).filter_by(user_id=me["id"], post_id=post_id).first())
+    mine = None
+    if me:
+        r = db.query(Rating).filter_by(user_id=me["id"], post_id=post_id).first()
+        mine = r.stars if r else None
+    r_sum, r_count = rating_totals(db, post_id)
     return {"likes": count(db, Like, Like.post_id == post_id),
             "comments": count(db, Comment, Comment.post_id == post_id),
-            "likedByMe": liked}
+            "likedByMe": liked,
+            "myRating": mine,
+            "ratingAvg": round(r_sum / r_count, 1) if r_count else 0,
+            "ratingCount": r_count}
+
+
+# ---------- ratings ----------
+class RatingIn(BaseModel):
+    stars: int = Field(ge=1, le=5)
+
+
+@app.put("/posts/{post_id}/rating")
+def rate_post(post_id: int, body: RatingIn, bg: BackgroundTasks,
+              me: dict = Depends(current_user), db: Session = Depends(get_db)):
+    r = db.query(Rating).filter_by(user_id=me["id"], post_id=post_id).first()
+    if r:
+        r.stars = body.stars
+    else:
+        db.add(Rating(user_id=me["id"], post_id=post_id, stars=body.stars))
+    db.commit()
+    bg.add_task(push_score, post_id)
+    r_sum, r_count = rating_totals(db, post_id)
+    return {"myRating": body.stars,
+            "ratingAvg": round(r_sum / r_count, 1) if r_count else 0,
+            "ratingCount": r_count}
+
+
+@app.delete("/posts/{post_id}/rating")
+def remove_rating(post_id: int, bg: BackgroundTasks, me: dict = Depends(current_user),
+                  db: Session = Depends(get_db)):
+    db.query(Rating).filter_by(user_id=me["id"], post_id=post_id).delete()
+    db.commit()
+    bg.add_task(push_score, post_id)
+    return {"myRating": None}
+
+
+@app.get("/users/{user_id}/ratings")
+def user_rating_histogram(user_id: int, db: Session = Depends(get_db)):
+    try:
+        r = httpx.get(f"{CONTENT_URL}/posts",
+                      params={"authorId": user_id, "limit": 50}, timeout=3.0)
+        r.raise_for_status()
+        ids = [p["id"] for p in r.json()]
+    except (httpx.HTTPError, ValueError):
+        raise HTTPException(503, "Content service unavailable")
+    hist = {str(i): 0 for i in range(1, 6)}
+    if ids:
+        rows = db.query(Rating.stars, func.count(Rating.id)).filter(
+            Rating.post_id.in_(ids)).group_by(Rating.stars).all()
+        for stars, n in rows:
+            hist[str(stars)] = n
+    total = sum(hist.values())
+    avg = sum(int(k) * v for k, v in hist.items()) / total if total else 0
+    return {"histogram": hist, "count": total, "average": round(avg, 1)}
 
 
 # ---------- comments ----------
