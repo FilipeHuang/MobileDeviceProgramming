@@ -1,5 +1,11 @@
 package com.example.farming
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,7 +21,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 
 @Composable
 fun FeedScreen(
@@ -26,6 +34,8 @@ fun FeedScreen(
     favorites: FavoritesViewModel? = null,
     shares: SharesViewModel? = null
 ) {
+    val context = LocalContext.current
+
     var text by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("General") }
     var tags by remember { mutableStateOf("") }
@@ -34,6 +44,29 @@ fun FeedScreen(
     var savePostId by remember { mutableStateOf<Int?>(null) }
     var sharePostId by remember { mutableStateOf<Int?>(null) }
     var shareQuery by remember { mutableStateOf("") }
+    var lat by remember { mutableStateOf<Double?>(null) }
+    var lon by remember { mutableStateOf<Double?>(null) }
+    var locStatus by remember { mutableStateOf("") }
+
+    val getLocation = {
+        locStatus = "Getting location..."
+        fetchLocation(
+            context,
+            { la, lo ->
+                lat = la
+                lon = lo
+                locStatus = "Location attached"
+            },
+            { msg -> locStatus = msg }
+        )
+    }
+
+    val permLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        if (result.values.any { it }) getLocation()
+        else locStatus = "Location permission denied"
+    }
 
     LaunchedEffect(Unit) { vm.load() }
 
@@ -84,6 +117,41 @@ fun FeedScreen(
                 onValueChange = { tags = it },
                 label = { Text("Tags, comma separated (max 5)") }
             )
+
+            Row {
+                Button(onClick = {
+                    val fine = ContextCompat.checkSelfPermission(
+                        context, Manifest.permission.ACCESS_FINE_LOCATION
+                    ) == PackageManager.PERMISSION_GRANTED
+                    val coarse = ContextCompat.checkSelfPermission(
+                        context, Manifest.permission.ACCESS_COARSE_LOCATION
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (fine || coarse) {
+                        getLocation()
+                    } else {
+                        permLauncher.launch(
+                            arrayOf(
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.ACCESS_COARSE_LOCATION
+                            )
+                        )
+                    }
+                }) { Text("Attach my location") }
+                if (lat != null) {
+                    Button(onClick = {
+                        lat = null
+                        lon = null
+                        locStatus = ""
+                    }) { Text("Remove location") }
+                }
+            }
+            val curLat = lat
+            val curLon = lon
+            if (curLat != null && curLon != null) {
+                Text("Location: " + String.format("%.5f, %.5f", curLat, curLon))
+            }
+            if (locStatus.isNotEmpty()) Text(locStatus)
+
             Button(
                 enabled = text.isNotBlank(),
                 onClick = {
@@ -91,9 +159,12 @@ fun FeedScreen(
                         .map { it.trim().removePrefix("#") }
                         .filter { it.isNotEmpty() }
                         .take(5)
-                    vm.createPost(text.trim(), category, tagList)
+                    vm.createPost(text.trim(), category, tagList, lat, lon)
                     text = ""
                     tags = ""
+                    lat = null
+                    lon = null
+                    locStatus = ""
                 }
             ) { Text("Post") }
         }
@@ -112,6 +183,19 @@ fun FeedScreen(
                 Text(post.text)
                 if (post.tags.isNotEmpty()) {
                     Text(post.tags.joinToString(" ") { "#" + it })
+                }
+                val pLat = post.lat
+                val pLon = post.lon
+                if (pLat != null && pLon != null) {
+                    Text("Location: " + String.format("%.5f, %.5f", pLat, pLon))
+                    Button(onClick = {
+                        try {
+                            val uri = Uri.parse("https://www.google.com/maps?q=" + pLat + "," + pLon)
+                            context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                        } catch (e: Exception) {
+                            locStatus = "No app available to open the map"
+                        }
+                    }) { Text("Open map") }
                 }
                 Text("Likes " + post.likes + "  Comments " + post.comments + "  Views " + post.views)
 

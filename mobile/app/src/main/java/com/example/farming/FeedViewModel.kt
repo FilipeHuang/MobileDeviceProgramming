@@ -59,11 +59,25 @@ class FeedViewModel : ViewModel() {
         load()
     }
 
-    fun createPost(text: String, category: String, tags: List<String>) {
+    fun createPost(
+        text: String,
+        category: String,
+        tags: List<String>,
+        lat: Double? = null,
+        lon: Double? = null
+    ) {
         viewModelScope.launch {
             error = null
             try {
-                api.createPost(PostCreate(text = text, category = category, tags = tags))
+                api.createPost(
+                    PostCreate(
+                        text = text,
+                        category = category,
+                        tags = tags,
+                        lat = lat,
+                        lon = lon
+                    )
+                )
                 load()
             } catch (e: Exception) {
                 error = e.message ?: "Could not create post"
