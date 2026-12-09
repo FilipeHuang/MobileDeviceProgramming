@@ -1,12 +1,17 @@
 package com.example.farming
 
+import okhttp3.MultipartBody
 import okhttp3.ResponseBody
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.Multipart
 import retrofit2.http.POST
+import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
+
+data class UploadResponse(val url: String)
 
 interface ContentApi {
 
@@ -27,6 +32,10 @@ interface ContentApi {
 
     @GET("users/{id}/stats")
     suspend fun userStats(@Path("id") id: Int): UserStats
+
+    @Multipart
+    @POST("uploads")
+    suspend fun upload(@Part file: MultipartBody.Part): UploadResponse
 
     @POST("posts")
     suspend fun createPost(@Body body: PostCreate): ResponseBody

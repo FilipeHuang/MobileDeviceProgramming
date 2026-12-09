@@ -9,6 +9,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
@@ -21,9 +23,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import coil.compose.AsyncImage
+import java.io.File
 
 @Composable
 fun FeedScreen(
@@ -47,6 +53,7 @@ fun FeedScreen(
     var lat by remember { mutableStateOf<Double?>(null) }
     var lon by remember { mutableStateOf<Double?>(null) }
     var locStatus by remember { mutableStateOf("") }
+    var cameraUri by remember { mutableStateOf<Uri?>(null) }
 
     val getLocation = {
         locStatus = "Getting location..."
@@ -66,6 +73,19 @@ fun FeedScreen(
     ) { result ->
         if (result.values.any { it }) getLocation()
         else locStatus = "Location permission denied"
+    }
+
+    val cameraLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.TakePicture()
+    ) { ok ->
+        val uri = cameraUri
+        if (ok && uri != null) vm.attachPhoto(context, uri)
+    }
+
+    val galleryLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) vm.attachPhoto(context, uri)
     }
 
     LaunchedEffect(Unit) { vm.load() }
@@ -118,6 +138,39 @@ fun FeedScreen(
                 label = { Text("Tags, comma separated (max 5)") }
             )
 
+            Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                Button(onClick = {
+                    val dir = File(context.cacheDir, "images").apply { mkdirs() }
+                    val file = File(dir, "photo_" + System.currentTimeMillis() + ".jpg")
+                    val uri = FileProvider.getUriForFile(
+                        context,
+                        context.packageName + ".fileprovider",
+                        file
+                    )
+                    cameraUri = uri
+                    cameraLauncher.launch(uri)
+                }) { Text("Take photo") }
+                Button(onClick = { galleryLauncher.launch("image/*") }) {
+                    Text("Choose from gallery")
+                }
+                if (vm.pendingPhoto != null) {
+                    Button(onClick = { vm.clearPhoto() }) { Text("Remove photo") }
+                }
+            }
+            if (vm.uploading) Text("Uploading photo...")
+            val pending = ImageUrls.full(vm.pendingPhoto)
+            if (pending != null) {
+                Text("Photo attached")
+                AsyncImage(
+                    model = pending,
+                    contentDescription = "Attached photo",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(140.dp),
+                    contentScale = ContentScale.Crop
+                )
+            }
+
             Row {
                 Button(onClick = {
                     val fine = ContextCompat.checkSelfPermission(
@@ -153,7 +206,7 @@ fun FeedScreen(
             if (locStatus.isNotEmpty()) Text(locStatus)
 
             Button(
-                enabled = text.isNotBlank(),
+                enabled = text.isNotBlank() && !vm.uploading,
                 onClick = {
                     val tagList = tags.split(",")
                         .map { it.trim().removePrefix("#") }
@@ -181,6 +234,18 @@ fun FeedScreen(
             Column(modifier = Modifier.padding(top = 12.dp)) {
                 Text(post.authorUsername + " in " + post.category)
                 Text(post.text)
+                val photo = ImageUrls.full(post.photoUrl)
+                if (photo != null) {
+                    AsyncImage(
+                        model = photo,
+                        contentDescription = "Post photo",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(200.dp)
+                            .padding(top = 4.dp),
+                        contentScale = ContentScale.Crop
+                    )
+                }
                 if (post.tags.isNotEmpty()) {
                     Text(post.tags.joinToString(" ") { "#" + it })
                 }

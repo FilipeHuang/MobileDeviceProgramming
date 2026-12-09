@@ -1,11 +1,18 @@
 package com.example.farming
 
+import android.content.Context
+import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 
 class FeedViewModel : ViewModel() {
 
@@ -24,6 +31,10 @@ class FeedViewModel : ViewModel() {
     var sort by mutableStateOf("recent")
         private set
     var search by mutableStateOf("")
+        private set
+    var pendingPhoto by mutableStateOf<String?>(null)
+        private set
+    var uploading by mutableStateOf(false)
         private set
 
     fun load() {
@@ -59,6 +70,28 @@ class FeedViewModel : ViewModel() {
         load()
     }
 
+    fun attachPhoto(context: Context, uri: Uri) {
+        viewModelScope.launch {
+            uploading = true
+            error = null
+            try {
+                val app = context.applicationContext
+                val bytes = withContext(Dispatchers.IO) { compressImage(app, uri) }
+                    ?: throw Exception("Could not read the image")
+                val body = bytes.toRequestBody("image/jpeg".toMediaTypeOrNull())
+                val part = MultipartBody.Part.createFormData("file", "photo.jpg", body)
+                pendingPhoto = api.upload(part).url
+            } catch (e: Exception) {
+                error = e.message ?: "Could not upload photo"
+            }
+            uploading = false
+        }
+    }
+
+    fun clearPhoto() {
+        pendingPhoto = null
+    }
+
     fun createPost(
         text: String,
         category: String,
@@ -74,10 +107,12 @@ class FeedViewModel : ViewModel() {
                         text = text,
                         category = category,
                         tags = tags,
+                        photoUrl = pendingPhoto,
                         lat = lat,
                         lon = lon
                     )
                 )
+                pendingPhoto = null
                 load()
             } catch (e: Exception) {
                 error = e.message ?: "Could not create post"
