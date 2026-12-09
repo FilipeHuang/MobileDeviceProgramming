@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 import retrofit2.HttpException
 
 class FarmViewModel : ViewModel() {
@@ -17,6 +18,8 @@ class FarmViewModel : ViewModel() {
     var plots by mutableStateOf<List<Plot>>(emptyList())
         private set
     var inventory by mutableStateOf<Map<String, Int>>(emptyMap())
+        private set
+    var coins by mutableStateOf(0)
         private set
     var events by mutableStateOf<List<FarmEvent>>(emptyList())
         private set
@@ -33,6 +36,17 @@ class FarmViewModel : ViewModel() {
 
     private fun friendly(e: Exception, action: String): String {
         if (e is HttpException) {
+            val body = try {
+                e.response()?.errorBody()?.string()
+            } catch (x: Exception) {
+                null
+            }
+            val serverMsg = try {
+                JSONObject(body ?: "").optString("error", "")
+            } catch (x: Exception) {
+                ""
+            }
+            if (serverMsg.isNotEmpty()) return serverMsg
             return when (e.code()) {
                 409 -> "Cannot " + action + " right now (not ready or already done)"
                 401 -> "Please log in again"
@@ -48,6 +62,7 @@ class FarmViewModel : ViewModel() {
         crops = emptyMap()
         plots = emptyList()
         inventory = emptyMap()
+        coins = 0
         events = emptyList()
         rawTrades = ""
         lastAction = ""
@@ -64,6 +79,10 @@ class FarmViewModel : ViewModel() {
                 val farm = api.myFarm()
                 plots = farm.plots.filter { !it.harvested }
                 inventory = farm.inventory
+                coins = farm.coins
+                if (farm.coinsEarned > 0) {
+                    lastAction = "Earned " + farm.coinsEarned + " coins from your posts"
+                }
                 events = api.events()
                 rawTrades = api.trades().string()
             } catch (e: Exception) {
@@ -81,6 +100,7 @@ class FarmViewModel : ViewModel() {
                 loadAll()
             } catch (e: Exception) {
                 error = friendly(e, "plant")
+                loadAll()
             }
         }
     }

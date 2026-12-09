@@ -50,4 +50,5 @@ services:
     environment:
       DATABASE_URL: sqlite:////data/farming.db
       NOTIFICATIONS_URL: http://notifications:8000
+      CONTENT_URL: http://content:8000
     volumes: ["./data/farming:/data"]

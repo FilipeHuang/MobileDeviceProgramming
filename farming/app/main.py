@@ -13,13 +13,15 @@ from sqlalchemy.orm import declarative_base, sessionmaker, Session
 SECRET = os.environ["JWT_SECRET"]
 INTERNAL_KEY = os.getenv("INTERNAL_KEY", "")
 NOTIFICATIONS_URL = os.getenv("NOTIFICATIONS_URL", "http://notifications:8000")
+CONTENT_URL = os.getenv("CONTENT_URL", "http://content:8000")
 
 CROPS = {
-    "wheat": {"seconds": 30, "yield": 10},
-    "potato": {"seconds": 45, "yield": 10},
-    "tomato": {"seconds": 60, "yield": 10},
-    "corn": {"seconds": 90, "yield": 10},
+    "wheat": {"seconds": 30, "yield": 10, "cost": 10},
+    "potato": {"seconds": 45, "yield": 12, "cost": 15},
+    "tomato": {"seconds": 60, "yield": 15, "cost": 25},
+    "corn": {"seconds": 90, "yield": 20, "cost": 40},
 }
+START_COINS = 50
 MAX_ACTIVE_PLOTS = 6
 STEAL_PER_THIEF = 2
 STEAL_CAP_PERCENT = 40
@@ -96,6 +98,21 @@ class Trade(Base):
     created_at = Column(DateTime, default=utcnow, index=True)
 
 
+class Wallet(Base):
+    __tablename__ = "wallets"
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, unique=True, nullable=False, index=True)
+    coins = Column(Integer, default=0)
+
+
+class PostPayout(Base):
+    __tablename__ = "post_payouts"
+    id = Column(Integer, primary_key=True)
+    post_id = Column(Integer, unique=True, nullable=False, index=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    claimed = Column(Integer, default=0)
+
+
 Base.metadata.create_all(engine)
 app = FastAPI(title="Farming service")
 
@@ -139,6 +156,40 @@ def notify(user_id: int, type_: str, text: str, from_id: int):
                    headers={"X-Internal-Key": INTERNAL_KEY}, timeout=2.0)
     except httpx.HTTPError:
         pass
+
+
+def get_wallet(db, user_id: int) -> Wallet:
+    w = db.query(Wallet).filter_by(user_id=user_id).first()
+    if not w:
+        w = Wallet(user_id=user_id, coins=START_COINS)
+        db.add(w)
+        db.flush()
+    return w
+
+
+def sync_post_coins(db, user_id: int) -> int:
+    """Pay the user for score gained by their posts since the last payout."""
+    try:
+        r = httpx.get(f"{CONTENT_URL}/posts",
+                      params={"authorId": user_id, "limit": 50}, timeout=3.0)
+        r.raise_for_status()
+        posts = r.json()
+    except (httpx.HTTPError, ValueError):
+        return 0
+    wallet = get_wallet(db, user_id)
+    earned = 0
+    for p in posts:
+        score = int(p.get("score", 0))
+        row = db.query(PostPayout).filter_by(post_id=p["id"]).first()
+        if not row:
+            row = PostPayout(post_id=p["id"], user_id=user_id, claimed=0)
+            db.add(row)
+            db.flush()
+        if score > row.claimed:
+            earned += score - row.claimed
+            row.claimed = score
+    wallet.coins += earned
+    return earned
 
 
 def add_inventory(db, user_id: int, crop: str, delta: int):
@@ -208,6 +259,15 @@ def crops():
     return CROPS
 
 
+# ---------- coins ----------
+@app.get("/wallet")
+def wallet(me: dict = Depends(current_user), db: Session = Depends(get_db)):
+    earned = sync_post_coins(db, me["id"])
+    w = get_wallet(db, me["id"])
+    db.commit()
+    return {"coins": w.coins, "earned": earned}
+
+
 # ---------- farm ----------
 @app.post("/plots", status_code=201)
 def plant(body: PlantIn, me: dict = Depends(current_user), db: Session = Depends(get_db)):
@@ -218,6 +278,13 @@ def plant(body: PlantIn, me: dict = Depends(current_user), db: Session = Depends
     if active >= MAX_ACTIVE_PLOTS:
         raise HTTPException(409, "All your plots are in use")
     cfg = CROPS[body.crop]
+    sync_post_coins(db, me["id"])
+    w = get_wallet(db, me["id"])
+    if w.coins < cfg["cost"]:
+        db.commit()
+        raise HTTPException(
+            400, f"Not enough coins: {body.crop} costs {cfg['cost']}, you have {w.coins}")
+    w.coins -= cfg["cost"]
     p = Plot(user_id=me["id"], username=me["username"], crop=body.crop,
              ready_at=utcnow() + dt.timedelta(seconds=cfg["seconds"]),
              yield_amount=cfg["yield"])
@@ -230,11 +297,15 @@ def plant(body: PlantIn, me: dict = Depends(current_user), db: Session = Depends
 
 @app.get("/farm")
 def my_farm(me: dict = Depends(current_user), db: Session = Depends(get_db)):
+    earned = sync_post_coins(db, me["id"])
+    w = get_wallet(db, me["id"])
+    db.commit()
     plots = db.query(Plot).filter_by(user_id=me["id"], harvested=False).all()
     inv = db.query(Inventory).filter(Inventory.user_id == me["id"],
                                      Inventory.quantity > 0).all()
     return {"plots": [plot_out(db, p) for p in plots],
-            "inventory": {i.crop: i.quantity for i in inv}}
+            "inventory": {i.crop: i.quantity for i in inv},
+            "coins": w.coins, "coinsEarned": earned}
 
 
 @app.get("/users/{user_id}/farm")

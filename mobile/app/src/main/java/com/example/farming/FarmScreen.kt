@@ -21,6 +21,7 @@ fun FarmScreen(vm: FarmViewModel, userId: Int) {
 
     Column(modifier = Modifier.padding(top = 16.dp)) {
         Text("Farm")
+        Text("Coins: " + vm.coins + "  (earned from your post scores)")
         Button(onClick = { vm.loadAll() }) { Text("Refresh farm") }
 
         Text("Inventory")
@@ -30,8 +31,14 @@ fun FarmScreen(vm: FarmViewModel, userId: Int) {
         Text("Plant a crop")
         Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
             vm.crops.entries.forEach { c ->
-                Button(onClick = { vm.plant(c.key) }) {
-                    Text(c.key + " (" + c.value.seconds + "s)")
+                Button(
+                    enabled = vm.coins >= c.value.cost,
+                    onClick = { vm.plant(c.key) }
+                ) {
+                    Text(
+                        c.key + " (" + c.value.seconds + "s, " +
+                                c.value.cost + " coins, yield " + c.value.yield + ")"
+                    )
                 }
             }
         }

@@ -16,7 +16,7 @@ data class TradeIn(
     val wantQty: Int
 )
 
-data class CropInfo(val seconds: Int = 0, val yield: Int = 0)
+data class CropInfo(val seconds: Int = 0, val yield: Int = 0, val cost: Int = 0)
 
 data class Plot(
     val id: Int = 0,
@@ -33,7 +33,9 @@ data class Plot(
 
 data class FarmData(
     val plots: List<Plot> = emptyList(),
-    val inventory: Map<String, Int> = emptyMap()
+    val inventory: Map<String, Int> = emptyMap(),
+    val coins: Int = 0,
+    val coinsEarned: Int = 0
 )
 
 data class FarmEvent(
