@@ -81,11 +81,15 @@ fun FarmScreen(vm: FarmViewModel, userId: Int) {
 
         Text("Recent events")
         vm.events.forEach { e ->
-            Text(
-                e.username + " " + e.type +
-                        (if (e.crop != null) " " + e.quantity + " " + e.crop else "") +
-                        (if (e.targetUsername != null) " -> " + e.targetUsername else "")
-            )
+            if (e.type == "earn") {
+                Text(e.username + " earned +" + e.quantity + " coins from " + e.targetUsername)
+            } else {
+                Text(
+                    e.username + " " + e.type +
+                            (if (e.crop != null) " " + e.quantity + " " + e.crop else "") +
+                            (if (e.targetUsername != null) " -> " + e.targetUsername else "")
+                )
+            }
         }
 
         vm.error?.let { Text("Error: " + it) }

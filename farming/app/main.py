@@ -167,8 +167,9 @@ def get_wallet(db, user_id: int) -> Wallet:
     return w
 
 
-def sync_post_coins(db, user_id: int) -> int:
+def sync_post_coins(db, me: dict) -> int:
     """Pay the user for score gained by their posts since the last payout."""
+    user_id = me["id"]
     try:
         r = httpx.get(f"{CONTENT_URL}/posts",
                       params={"authorId": user_id, "limit": 50}, timeout=3.0)
@@ -186,8 +187,11 @@ def sync_post_coins(db, user_id: int) -> int:
             db.add(row)
             db.flush()
         if score > row.claimed:
-            earned += score - row.claimed
+            gained = score - row.claimed
+            earned += gained
             row.claimed = score
+            log_event(db, "earn", me, "coins", gained,
+                      target_username=f"post #{p['id']}")
     wallet.coins += earned
     return earned
 
@@ -262,7 +266,7 @@ def crops():
 # ---------- coins ----------
 @app.get("/wallet")
 def wallet(me: dict = Depends(current_user), db: Session = Depends(get_db)):
-    earned = sync_post_coins(db, me["id"])
+    earned = sync_post_coins(db, me)
     w = get_wallet(db, me["id"])
     db.commit()
     return {"coins": w.coins, "earned": earned}
@@ -278,7 +282,7 @@ def plant(body: PlantIn, me: dict = Depends(current_user), db: Session = Depends
     if active >= MAX_ACTIVE_PLOTS:
         raise HTTPException(409, "All your plots are in use")
     cfg = CROPS[body.crop]
-    sync_post_coins(db, me["id"])
+    sync_post_coins(db, me)
     w = get_wallet(db, me["id"])
     if w.coins < cfg["cost"]:
         db.commit()
@@ -297,7 +301,7 @@ def plant(body: PlantIn, me: dict = Depends(current_user), db: Session = Depends
 
 @app.get("/farm")
 def my_farm(me: dict = Depends(current_user), db: Session = Depends(get_db)):
-    earned = sync_post_coins(db, me["id"])
+    earned = sync_post_coins(db, me)
     w = get_wallet(db, me["id"])
     db.commit()
     plots = db.query(Plot).filter_by(user_id=me["id"], harvested=False).all()

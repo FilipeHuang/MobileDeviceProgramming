@@ -10,10 +10,12 @@ from sqlalchemy import (create_engine, Column, Integer, String, DateTime,
                         UniqueConstraint, event, func)
 from sqlalchemy.orm import declarative_base, sessionmaker, Session
 
+
 SECRET = os.environ["JWT_SECRET"]
 INTERNAL_KEY = os.getenv("INTERNAL_KEY", "")
 CONTENT_URL = os.getenv("CONTENT_URL", "http://content:8000")
 NOTIFICATIONS_URL = os.getenv("NOTIFICATIONS_URL", "http://notifications:8000")
+
 
 engine = create_engine(os.getenv("DATABASE_URL", "sqlite:////data/social.db"),
                        connect_args={"check_same_thread": False})
@@ -143,19 +145,35 @@ def count(db, model, *conds) -> int:
     return db.query(func.count(model.id)).filter(*conds).scalar() or 0
 
 
-def rating_totals(db, post_id: int):
-    r_count = count(db, Rating, Rating.post_id == post_id)
-    r_sum = db.query(func.coalesce(func.sum(Rating.stars), 0)).filter(
-        Rating.post_id == post_id).scalar() or 0
+def rating_totals(db, post_id: int, exclude_user: int | None = None):
+    conds = [Rating.post_id == post_id]
+    if exclude_user is not None:
+        conds.append(Rating.user_id != exclude_user)
+    r_count = count(db, Rating, *conds)
+    r_sum = db.query(func.coalesce(func.sum(Rating.stars), 0)).filter(*conds).scalar() or 0
     return int(r_sum), r_count
 
 
+def get_author_id(post_id: int) -> int | None:
+    try:
+        r = httpx.get(f"{CONTENT_URL}/posts/{post_id}/author", timeout=2.0)
+        if r.status_code != 200:
+            return None
+        return int(r.json()["authorId"])
+    except (httpx.HTTPError, ValueError, KeyError):
+        return None
+
+
 def push_score(post_id: int):
+    author_id = get_author_id(post_id)
+    if author_id is None:
+        return
     db = SessionLocal()
     try:
-        likes = count(db, Like, Like.post_id == post_id)
-        comments = count(db, Comment, Comment.post_id == post_id)
-        r_sum, r_count = rating_totals(db, post_id)
+        likes = count(db, Like, Like.post_id == post_id, Like.user_id != author_id)
+        comments = count(db, Comment, Comment.post_id == post_id,
+                         Comment.user_id != author_id)
+        r_sum, r_count = rating_totals(db, post_id, exclude_user=author_id)
     finally:
         db.close()
     try:
