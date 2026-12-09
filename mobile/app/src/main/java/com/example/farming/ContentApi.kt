@@ -33,6 +33,9 @@ interface ContentApi {
     @GET("posts/{id}")
     suspend fun post(@Path("id") id: Int): Post
 
+    @POST("posts/{id}/view")
+    suspend fun registerView(@Path("id") id: Int): ResponseBody
+
     @GET("users/{id}/stats")
     suspend fun userStats(@Path("id") id: Int): UserStats
 

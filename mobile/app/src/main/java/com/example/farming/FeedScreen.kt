@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -56,9 +57,11 @@ fun FeedScreen(
     currentUserId: Int,
     readOnly: Boolean = false,
     favorites: FavoritesViewModel? = null,
-    shares: SharesViewModel? = null
+    shares: SharesViewModel? = null,
+    onOpenProfile: (Int) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val online = Connectivity.online
 
     var menuOpen by remember { mutableStateOf(false) }
     var composeOpen by remember { mutableStateOf(false) }
@@ -112,7 +115,7 @@ fun FeedScreen(
     LaunchedEffect(currentUserId, readOnly) {
         if (readOnly) vm.clearUser() else vm.setUser(currentUserId)
     }
-    LaunchedEffect(Unit) { vm.load() }
+    LaunchedEffect(online) { vm.load() }
 
     Column(modifier = Modifier.padding(top = 12.dp)) {
 
@@ -138,6 +141,13 @@ fun FeedScreen(
             "Filter: " + (vm.selectedCategory ?: "All") + "   Sort: " + vm.sort,
             style = MaterialTheme.typography.bodySmall
         )
+        if (vm.fromCache) {
+            Text(
+                "📦 Saved copy from " + vm.cachedAt + " (offline)",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.tertiary
+            )
+        }
 
         if (menuOpen) {
             Card(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
@@ -162,11 +172,14 @@ fun FeedScreen(
                     Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
                         ChoiceButton("Recent", vm.sort == "recent") { vm.selectSort("recent") }
                         ChoiceButton("Popular", vm.sort == "popular") { vm.selectSort("popular") }
+                        ChoiceButton("Top rated", vm.sort == "toprated") {
+                            vm.selectSort("toprated")
+                        }
+                        ChoiceButton("Most viewed", vm.sort == "views") {
+                            vm.selectSort("views")
+                        }
                         if (!readOnly) {
-                            ChoiceButton(
-                                "For you",
-                                vm.sort != "recent" && vm.sort != "popular"
-                            ) { vm.selectForYou() }
+                            ChoiceButton("For you", vm.sort == "foryou") { vm.selectForYou() }
                         }
                     }
 
@@ -300,7 +313,7 @@ fun FeedScreen(
                     if (locStatus.isNotEmpty()) Text(locStatus)
 
                     Button(
-                        enabled = text.isNotBlank() && !vm.uploading,
+                        enabled = text.isNotBlank() && !vm.uploading && online,
                         modifier = Modifier.padding(top = 8.dp),
                         onClick = {
                             val tagList = tags.split(",")
@@ -315,7 +328,7 @@ fun FeedScreen(
                             locStatus = ""
                             composeOpen = false
                         }
-                    ) { Text("Post") }
+                    ) { Text(if (online) "Post" else "Offline - cannot post") }
                 }
             }
         }
@@ -332,8 +345,10 @@ fun FeedScreen(
             Card(modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Text(
-                        post.authorUsername + " in " + post.category,
-                        style = MaterialTheme.typography.labelLarge
+                        "👤 " + post.authorUsername + " in " + post.category,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.clickable { onOpenProfile(post.authorId) }
                     )
                     Text(post.text, modifier = Modifier.padding(top = 4.dp))
                     val photo = ImageUrls.full(post.photoUrl)
@@ -389,6 +404,7 @@ fun FeedScreen(
                             Text("Rate:", modifier = Modifier.padding(end = 8.dp))
                             (1..5).forEach { s ->
                                 OutlinedButton(
+                                    enabled = online,
                                     onClick = { social.rate(post.id, s) { vm.load() } },
                                     modifier = Modifier.padding(end = 4.dp)
                                 ) { Text(s.toString() + "★") }
@@ -399,15 +415,18 @@ fun FeedScreen(
                     Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
                         if (!readOnly) {
                             Button(
+                                enabled = online,
                                 onClick = { social.like(post.id) { vm.load() } },
                                 modifier = Modifier.padding(end = 6.dp)
                             ) { Text("Like") }
                             OutlinedButton(
+                                enabled = online,
                                 onClick = { social.unlike(post.id) { vm.load() } },
                                 modifier = Modifier.padding(end = 6.dp)
                             ) { Text("Unlike") }
                         }
                         OutlinedButton(
+                            enabled = online,
                             onClick = {
                                 if (social.openPostId == post.id) social.closeComments()
                                 else social.openComments(post.id)
@@ -416,6 +435,7 @@ fun FeedScreen(
                         ) { Text("Comments") }
                         if (!readOnly && favorites != null) {
                             OutlinedButton(
+                                enabled = online,
                                 onClick = {
                                     savePostId = if (savePostId == post.id) null else post.id
                                 },
@@ -424,6 +444,7 @@ fun FeedScreen(
                         }
                         if (!readOnly && shares != null) {
                             OutlinedButton(
+                                enabled = online,
                                 onClick = {
                                     if (sharePostId == post.id) {
                                         sharePostId = null
@@ -438,9 +459,10 @@ fun FeedScreen(
                             ) { Text("Share") }
                         }
                         if (!readOnly && post.authorId == currentUserId) {
-                            OutlinedButton(onClick = { vm.deletePost(post.id) }) {
-                                Text("Delete")
-                            }
+                            OutlinedButton(
+                                enabled = online,
+                                onClick = { vm.deletePost(post.id) }
+                            ) { Text("Delete") }
                         }
                     }
 
@@ -486,9 +508,12 @@ fun FeedScreen(
                             social.comments.forEach { c ->
                                 Text(c.username + ": " + c.text)
                                 if (!readOnly && c.userId == currentUserId) {
-                                    TextButton(onClick = {
-                                        social.deleteComment(c.id) { vm.load() }
-                                    }) { Text("Delete comment") }
+                                    TextButton(
+                                        enabled = online,
+                                        onClick = {
+                                            social.deleteComment(c.id) { vm.load() }
+                                        }
+                                    ) { Text("Delete comment") }
                                 }
                             }
                             if (!readOnly) {
@@ -498,7 +523,7 @@ fun FeedScreen(
                                     label = { Text("Write a comment") }
                                 )
                                 Button(
-                                    enabled = commentText.isNotBlank(),
+                                    enabled = commentText.isNotBlank() && online,
                                     onClick = {
                                         social.addComment(commentText.trim()) { vm.load() }
                                         commentText = ""

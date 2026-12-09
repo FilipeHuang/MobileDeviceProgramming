@@ -22,12 +22,17 @@ class FeedViewModel : ViewModel() {
     private var interestsUserId: Int? = null
     private var followedIds: List<Int> = emptyList()
     private var myCategories: List<String> = emptyList()
+    private val viewed = mutableSetOf<Int>()
 
     var loading by mutableStateOf(false)
         private set
     var error by mutableStateOf<String?>(null)
         private set
     var posts by mutableStateOf<List<Post>>(emptyList())
+        private set
+    var fromCache by mutableStateOf(false)
+        private set
+    var cachedAt by mutableStateOf("")
         private set
     var categories by mutableStateOf<List<String>>(emptyList())
         private set
@@ -41,6 +46,21 @@ class FeedViewModel : ViewModel() {
         private set
     var uploading by mutableStateOf(false)
         private set
+
+    private fun registerViews(list: List<Post>) {
+        val me = interestsUserId
+        val fresh = list.filter { it.id !in viewed && it.authorId != me }
+        if (fresh.isEmpty()) return
+        fresh.forEach { viewed.add(it.id) }
+        viewModelScope.launch {
+            fresh.forEach {
+                try {
+                    api.registerView(it.id).string()
+                } catch (e: Exception) {
+                }
+            }
+        }
+    }
 
     fun load() {
         viewModelScope.launch {
@@ -57,14 +77,25 @@ class FeedViewModel : ViewModel() {
                     categories = if (forYou) myCategories.joinToString(",") else null,
                     userId = if (forYou) interestsUserId else null
                 )
+                fromCache = false
+                if (selectedCategory == null && search.isEmpty()) FeedCache.save(posts)
+                registerViews(posts)
             } catch (e: Exception) {
-                error = e.message ?: "Could not load posts"
+                val saved = FeedCache.load()
+                if (posts.isEmpty() && saved != null) {
+                    posts = saved.posts
+                    fromCache = true
+                    cachedAt = saved.savedAt
+                } else {
+                    error = e.message ?: "Could not load posts"
+                }
             }
             loading = false
         }
     }
 
     fun setUser(userId: Int) {
+        if (interestsUserId != userId) viewed.clear()
         interestsUserId = userId
     }
 
@@ -72,6 +103,7 @@ class FeedViewModel : ViewModel() {
         interestsUserId = null
         followedIds = emptyList()
         myCategories = emptyList()
+        viewed.clear()
         if (sort == "foryou") sort = "popular"
     }
 

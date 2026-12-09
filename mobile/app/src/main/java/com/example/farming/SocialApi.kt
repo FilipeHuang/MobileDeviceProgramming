@@ -26,6 +26,12 @@ data class RatingHistogram(
     val average: Double = 0.0
 )
 
+data class UserSocial(
+    val followers: Int = 0,
+    val following: Int = 0,
+    val isFollowing: Boolean = false
+)
+
 interface SocialApi {
 
     @PUT("posts/{id}/like")
@@ -39,6 +45,9 @@ interface SocialApi {
 
     @GET("users/{id}/ratings")
     suspend fun userRatings(@Path("id") id: Int): RatingHistogram
+
+    @GET("users/{id}/social")
+    suspend fun userSocial(@Path("id") id: Int): UserSocial
 
     @GET("posts/{id}/comments")
     suspend fun comments(@Path("id") id: Int): List<Comment>

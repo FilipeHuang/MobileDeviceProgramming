@@ -12,6 +12,9 @@ import retrofit2.HttpException
 class FarmViewModel : ViewModel() {
 
     private val api = ApiClient.create("farming", FarmApi::class.java)
+    private val usersApi = ApiClient.create("users", UsersApi::class.java)
+
+    private var loadedUser: Int? = null
 
     var crops by mutableStateOf<Map<String, CropInfo>>(emptyMap())
         private set
@@ -30,6 +33,8 @@ class FarmViewModel : ViewModel() {
     var error by mutableStateOf<String?>(null)
         private set
     var visitedUserId by mutableStateOf<Int?>(null)
+        private set
+    var visitedName by mutableStateOf("")
         private set
     var visitedPlots by mutableStateOf<List<Plot>>(emptyList())
         private set
@@ -68,7 +73,17 @@ class FarmViewModel : ViewModel() {
         lastAction = ""
         error = null
         visitedUserId = null
+        visitedName = ""
         visitedPlots = emptyList()
+        loadedUser = null
+    }
+
+    fun start(userId: Int) {
+        if (loadedUser != userId) {
+            reset()
+            loadedUser = userId
+        }
+        loadAll()
     }
 
     fun loadAll() {
@@ -123,7 +138,18 @@ class FarmViewModel : ViewModel() {
         viewModelScope.launch {
             error = null
             try {
+                if (visitedUserId != userId) {
+                    visitedPlots = emptyList()
+                    visitedName = ""
+                }
                 visitedUserId = userId
+                if (visitedName.isEmpty()) {
+                    try {
+                        visitedName = usersApi.getUser(userId).username
+                    } catch (e: Exception) {
+                        visitedName = "user #" + userId
+                    }
+                }
                 visitedPlots = api.visitFarm(userId).filter { !it.harvested }
             } catch (e: Exception) {
                 error = friendly(e, "visit farm")
@@ -133,6 +159,7 @@ class FarmViewModel : ViewModel() {
 
     fun closeVisit() {
         visitedUserId = null
+        visitedName = ""
         visitedPlots = emptyList()
     }
 

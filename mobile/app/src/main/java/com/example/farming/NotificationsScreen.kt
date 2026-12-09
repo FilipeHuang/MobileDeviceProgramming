@@ -2,6 +2,7 @@ package com.example.farming
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,6 +34,7 @@ private fun notifIcon(type: String): String = when (type) {
     "trade" -> "🤝"
     "steal" -> "🥷"
     "message" -> "✉"
+    "new_post" -> "📝"
     else -> "🔔"
 }
 
@@ -69,7 +71,7 @@ fun NotificationsScreen(vm: NotificationsViewModel) {
                 }
                 Row(
                     modifier = Modifier.weight(1f),
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End
+                    horizontalArrangement = Arrangement.End
                 ) {
                     Text(if (open) "▲" else "▼")
                 }

@@ -63,6 +63,10 @@ class AuthViewModel : ViewModel() {
         isVisitor = false
     }
 
+    fun clearError() {
+        error = null
+    }
+
     fun logout() {
         repo.logout()
         currentUser = null

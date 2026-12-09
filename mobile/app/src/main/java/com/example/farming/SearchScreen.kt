@@ -29,11 +29,16 @@ fun SearchScreen(
     vm: SearchViewModel,
     myId: Int,
     onMessage: (Int) -> Unit,
-    onVisit: (Int) -> Unit
+    onVisit: (Int) -> Unit,
+    onProfile: (Int) -> Unit,
+    readOnly: Boolean = false
 ) {
     var query by remember { mutableStateOf("") }
 
-    LaunchedEffect(myId) { vm.loadFollowing(myId) }
+    LaunchedEffect(myId, readOnly) {
+        if (!readOnly) vm.loadFollowing(myId)
+        if (vm.results.isEmpty()) vm.search("")
+    }
 
     Column(modifier = Modifier.padding(top = 12.dp, bottom = 12.dp)) {
         Text("🔍 Find people", style = MaterialTheme.typography.titleLarge)
@@ -80,12 +85,16 @@ fun SearchScreen(
                             }
                         }
                     }
-                    if (u.id != myId) {
-                        Row(
-                            modifier = Modifier
-                                .padding(top = 8.dp)
-                                .horizontalScroll(rememberScrollState())
-                        ) {
+                    Row(
+                        modifier = Modifier
+                            .padding(top = 8.dp)
+                            .horizontalScroll(rememberScrollState())
+                    ) {
+                        OutlinedButton(
+                            onClick = { onProfile(u.id) },
+                            modifier = Modifier.padding(end = 6.dp)
+                        ) { Text("👤 Profile") }
+                        if (!readOnly && u.id != myId) {
                             if (vm.following.contains(u.id)) {
                                 OutlinedButton(
                                     onClick = { vm.unfollow(u.id, myId) },

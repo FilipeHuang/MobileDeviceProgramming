@@ -1,6 +1,7 @@
 import os, re, uuid, datetime as dt
 import jwt
-from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Header
+import httpx
+from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Header, BackgroundTasks
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
@@ -13,9 +14,12 @@ from sqlalchemy.orm import declarative_base, sessionmaker, Session
 
 SECRET = os.environ["JWT_SECRET"]
 INTERNAL_KEY = os.getenv("INTERNAL_KEY", "")
+SOCIAL_URL = os.getenv("SOCIAL_URL", "http://social:8000")
+NOTIFICATIONS_URL = os.getenv("NOTIFICATIONS_URL", "http://notifications:8000")
 UPLOAD_DIR = os.getenv("UPLOAD_DIR", "/data/uploads")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 CATEGORIES = ["Crops", "Livestock", "Tools", "Trading", "Tips", "General"]
+MAX_FOLLOWER_NOTIFICATIONS = 200
 
 engine = create_engine(os.getenv("DATABASE_URL", "sqlite:////data/content.db"),
                        connect_args={"check_same_thread": False})
@@ -119,6 +123,25 @@ def serialize(posts, db: Session) -> list[dict]:
              "createdAt": p.created_at.isoformat() + "Z"} for p in posts]
 
 
+def notify_followers(author_id: int, username: str, post_id: int, category: str):
+    """Tell the author's followers that new content is available (best effort)."""
+    try:
+        r = httpx.get(f"{SOCIAL_URL}/users/{author_id}/followers", timeout=3.0)
+        r.raise_for_status()
+        follower_ids = r.json()[:MAX_FOLLOWER_NOTIFICATIONS]
+    except (httpx.HTTPError, ValueError):
+        return
+    for fid in follower_ids:
+        try:
+            httpx.post(f"{NOTIFICATIONS_URL}/internal/notifications",
+                       json={"userId": fid, "type": "new_post",
+                             "text": f"{username} published a new {category} post",
+                             "fromUserId": author_id, "postId": post_id},
+                       headers={"X-Internal-Key": INTERNAL_KEY}, timeout=2.0)
+        except httpx.HTTPError:
+            pass
+
+
 class PostCreate(BaseModel):
     text: str = Field(min_length=1, max_length=1000)
     category: str
@@ -162,7 +185,7 @@ async def upload(file: UploadFile = File(...), user: dict = Depends(current_user
 
 
 @app.post("/posts", status_code=201)
-def create_post(body: PostCreate, user: dict = Depends(current_user),
+def create_post(body: PostCreate, bg: BackgroundTasks, user: dict = Depends(current_user),
                 db: Session = Depends(get_db)):
     if body.category not in CATEGORIES:
         raise HTTPException(400, "Unknown category")
@@ -185,6 +208,7 @@ def create_post(body: PostCreate, user: dict = Depends(current_user),
         db.add(Tag(post_id=p.id, name=n))
     db.commit()
     db.refresh(p)
+    bg.add_task(notify_followers, user["id"], user["username"], p.id, p.category)
     return serialize([p], db)[0]
 
 
@@ -231,6 +255,12 @@ def list_posts(category: str | None = None, sort: str = "recent", search: str = 
         return serialize(candidates[start:start + size], db)
     if sort == "popular":
         q = q.order_by(Post.score.desc(), Post.views.desc(), Post.created_at.desc())
+    elif sort == "toprated":
+        avg = (Post.rating_sum * 1.0) / func.nullif(Post.rating_count, 0)
+        q = q.order_by(func.coalesce(avg, 0).desc(), Post.rating_count.desc(),
+                       Post.created_at.desc())
+    elif sort == "views":
+        q = q.order_by(Post.views.desc(), Post.created_at.desc())
     else:
         q = q.order_by(Post.created_at.desc())
     posts = q.offset(start).limit(size).all()
@@ -243,6 +273,16 @@ def post_author(post_id: int, db: Session = Depends(get_db)):
     if not p:
         raise HTTPException(404, "Post not found")
     return {"authorId": p.author_id}
+
+
+@app.post("/posts/{post_id}/view")
+def register_view(post_id: int, db: Session = Depends(get_db)):
+    p = db.get(Post, post_id)
+    if not p:
+        raise HTTPException(404, "Post not found")
+    p.views = (p.views or 0) + 1
+    db.commit()
+    return {"views": p.views}
 
 
 @app.get("/posts/{post_id}")

@@ -14,7 +14,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -130,18 +129,52 @@ private fun PlotGrid(
 @Composable
 fun FarmScreen(vm: FarmViewModel, userId: Int) {
     LaunchedEffect(userId) {
-        vm.reset()
-        vm.loadAll()
+        vm.start(userId)
         while (true) {
             delay(5000)
             vm.loadAll()
+            vm.visitedUserId?.let { vm.visit(it) }
         }
     }
 
     Column(modifier = Modifier.padding(top = 12.dp)) {
 
+        vm.visitedUserId?.let { vid ->
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = Color(0xFFFFE0B2),
+                    contentColor = Color(0xFF3E2723)
+                )
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "🏡 " + (if (vm.visitedName.isEmpty()) "user #" + vid else vm.visitedName) + "'s farm",
+                            style = MaterialTheme.typography.titleLarge
+                        )
+                        Row {
+                            TextButton(onClick = { vm.visit(vid) }) { Text("↻") }
+                            TextButton(onClick = { vm.closeVisit() }) { Text("✕ Back to my farm") }
+                        }
+                    }
+                    if (vm.visitedPlots.isEmpty()) {
+                        Text("No plots growing there", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        PlotGrid(vm.visitedPlots, vm.crops, "Steal") { vm.steal(it.id) }
+                    }
+                }
+            }
+        }
+
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = if (vm.visitedUserId != null) 14.dp else 0.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -219,27 +252,6 @@ fun FarmScreen(vm: FarmViewModel, userId: Int) {
         )
         val slots: List<Plot?> = vm.plots + List((6 - vm.plots.size).coerceAtLeast(0)) { null }
         PlotGrid(slots, vm.crops, "Harvest") { vm.harvest(it.id) }
-
-        vm.visitedUserId?.let { vid ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("🏡 Farm of user #" + vid, style = MaterialTheme.typography.titleMedium)
-                Row {
-                    TextButton(onClick = { vm.visit(vid) }) { Text("↻") }
-                    TextButton(onClick = { vm.closeVisit() }) { Text("✕ Close") }
-                }
-            }
-            if (vm.visitedPlots.isEmpty()) {
-                Text("No plots growing there", style = MaterialTheme.typography.bodySmall)
-            } else {
-                PlotGrid(vm.visitedPlots, vm.crops, "Steal") { vm.steal(it.id) }
-            }
-        }
 
         if (vm.lastAction.isNotEmpty()) {
             Text(
