@@ -12,6 +12,8 @@ data class Post(
     val score: Int = 0,
     val likes: Int = 0,
     val comments: Int = 0,
+    val ratingAvg: Double = 0.0,
+    val ratingCount: Int = 0,
     val lat: Double? = null,
     val lon: Double? = null,
     val farmEventId: Int? = null,

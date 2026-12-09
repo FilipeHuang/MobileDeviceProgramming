@@ -22,6 +22,9 @@ class SocialViewModel : ViewModel() {
 
     fun unlike(postId: Int, onDone: () -> Unit) = run({ api.unlike(postId) }, onDone)
 
+    fun rate(postId: Int, stars: Int, onDone: () -> Unit) =
+        run({ api.rate(postId, RatingIn(stars)) }, onDone)
+
     fun openComments(postId: Int) {
         openPostId = postId
         loadComments()

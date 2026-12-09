@@ -263,6 +263,21 @@ fun FeedScreen(
                     }) { Text("Open map") }
                 }
                 Text("Likes " + post.likes + "  Comments " + post.comments + "  Views " + post.views)
+                Text(
+                    "Rating: " + (if (post.ratingCount > 0)
+                        post.ratingAvg.toString() + " / 5 (" + post.ratingCount + ")"
+                    else "none yet")
+                )
+                if (!readOnly) {
+                    Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                        Text("Rate:", modifier = Modifier.padding(end = 8.dp))
+                        (1..5).forEach { s ->
+                            Button(onClick = { social.rate(post.id, s) { vm.load() } }) {
+                                Text(s.toString() + "★")
+                            }
+                        }
+                    }
+                }
 
                 Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
                     if (!readOnly) {

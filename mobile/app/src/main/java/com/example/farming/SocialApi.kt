@@ -18,6 +18,8 @@ data class Comment(
 
 data class CommentIn(val text: String)
 
+data class RatingIn(val stars: Int)
+
 interface SocialApi {
 
     @PUT("posts/{id}/like")
@@ -25,6 +27,9 @@ interface SocialApi {
 
     @DELETE("posts/{id}/like")
     suspend fun unlike(@Path("id") id: Int)
+
+    @PUT("posts/{id}/rating")
+    suspend fun rate(@Path("id") id: Int, @Body body: RatingIn)
 
     @GET("posts/{id}/comments")
     suspend fun comments(@Path("id") id: Int): List<Comment>
