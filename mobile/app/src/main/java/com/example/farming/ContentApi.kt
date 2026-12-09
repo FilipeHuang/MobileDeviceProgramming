@@ -1,5 +1,6 @@
 package com.example.farming
 
+import okhttp3.ResponseBody
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
@@ -17,18 +18,15 @@ interface ContentApi {
         @Query("category") category: String? = null,
         @Query("sort") sort: String = "recent",
         @Query("search") search: String = "",
-        @Query("authorId") authorId: Int? = null,
-        @Query("tag") tag: String? = null,
-        @Query("limit") limit: Int = 20,
-        @Query("offset") offset: Int = 0
+        @Query("limit") limit: Int = 50
     ): List<Post>
 
     @GET("posts/{id}")
     suspend fun post(@Path("id") id: Int): Post
 
     @POST("posts")
-    suspend fun createPost(@Body body: PostCreate): Post
+    suspend fun createPost(@Body body: PostCreate): ResponseBody
 
     @DELETE("posts/{id}")
-    suspend fun deletePost(@Path("id") id: Int)
+    suspend fun deletePost(@Path("id") id: Int): ResponseBody
 }

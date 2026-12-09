@@ -28,6 +28,7 @@ class MainActivity : ComponentActivity() {
     private val messaging: MessagingViewModel by viewModels()
     private val farm: FarmViewModel by viewModels()
     private val trades: TradesViewModel by viewModels()
+    private val favorites: FavoritesViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -35,7 +36,19 @@ class MainActivity : ComponentActivity() {
             MaterialTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     val user = auth.currentUser
-                    if (user == null) {
+                    if (user == null && auth.isVisitor) {
+                        Column(
+                            modifier = Modifier
+                                .padding(24.dp)
+                                .verticalScroll(rememberScrollState())
+                        ) {
+                            Text("Browsing as visitor")
+                            Button(onClick = { auth.exitVisitor() }) {
+                                Text("Log in / Register")
+                            }
+                            FeedScreen(feed, social, -1, readOnly = true)
+                        }
+                    } else if (user == null) {
                         AuthScreen(auth)
                     } else {
                         Column(
@@ -56,7 +69,8 @@ class MainActivity : ComponentActivity() {
                                 { messaging.openThread(it) },
                                 { farm.visit(it) }
                             )
-                            FeedScreen(feed, social, user.id)
+                            FavoritesScreen(favorites, user.id)
+                            FeedScreen(feed, social, user.id, favorites = favorites)
                             Button(onClick = { health.check() }) { Text("Check services") }
                             health.results.entries.forEach {
                                 Text(it.key + ": " + it.value)

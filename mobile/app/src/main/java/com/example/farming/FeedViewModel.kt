@@ -21,6 +21,10 @@ class FeedViewModel : ViewModel() {
         private set
     var selectedCategory by mutableStateOf<String?>(null)
         private set
+    var sort by mutableStateOf("recent")
+        private set
+    var search by mutableStateOf("")
+        private set
 
     fun load() {
         viewModelScope.launch {
@@ -28,7 +32,11 @@ class FeedViewModel : ViewModel() {
             error = null
             try {
                 if (categories.isEmpty()) categories = api.categories()
-                posts = api.posts(category = selectedCategory)
+                posts = api.posts(
+                    category = selectedCategory,
+                    sort = sort,
+                    search = search
+                )
             } catch (e: Exception) {
                 error = e.message ?: "Could not load posts"
             }
@@ -38,6 +46,16 @@ class FeedViewModel : ViewModel() {
 
     fun selectCategory(category: String?) {
         selectedCategory = category
+        load()
+    }
+
+    fun selectSort(value: String) {
+        sort = value
+        load()
+    }
+
+    fun applySearch(value: String) {
+        search = value.trim()
         load()
     }
 

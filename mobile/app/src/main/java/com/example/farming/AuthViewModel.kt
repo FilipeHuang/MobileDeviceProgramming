@@ -17,13 +17,18 @@ class AuthViewModel : ViewModel() {
         private set
     var currentUser by mutableStateOf<User?>(null)
         private set
+    var isVisitor by mutableStateOf(false)
+        private set
 
     fun login(username: String, password: String) {
         viewModelScope.launch {
             loading = true
             error = null
             repo.login(username.trim(), password)
-                .onSuccess { currentUser = it }
+                .onSuccess {
+                    currentUser = it
+                    isVisitor = false
+                }
                 .onFailure { error = it.message }
             loading = false
         }
@@ -42,8 +47,18 @@ class AuthViewModel : ViewModel() {
         }
     }
 
+    fun continueAsVisitor() {
+        error = null
+        isVisitor = true
+    }
+
+    fun exitVisitor() {
+        isVisitor = false
+    }
+
     fun logout() {
         repo.logout()
         currentUser = null
+        isVisitor = false
     }
 }

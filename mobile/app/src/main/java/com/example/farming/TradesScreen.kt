@@ -69,9 +69,7 @@ fun TradesScreen(vm: TradesViewModel, userId: Int) {
                             " offer " + t.offerQty + " " + t.offerCrop +
                             " for " + t.wantQty + " " + t.wantCrop
                 )
-                if (mine) {
-                    Button(onClick = { vm.cancel(t.id) }) { Text("Cancel") }
-                } else {
+                if (!mine) {
                     Button(onClick = { vm.accept(t.id) }) { Text("Accept") }
                 }
             }
