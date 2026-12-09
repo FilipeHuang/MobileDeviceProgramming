@@ -14,11 +14,13 @@ class UsersRepository {
         call {
             val res = api.login(Credentials(username, password))
             TokenStore.token = res.token
+            SessionStore.save(res.token, res.user)
             res.user
         }
 
     fun logout() {
         TokenStore.token = null
+        SessionStore.clear()
     }
 
     suspend fun search(text: String): Result<List<User>> =

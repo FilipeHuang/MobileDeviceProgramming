@@ -20,6 +20,13 @@ class AuthViewModel : ViewModel() {
     var isVisitor by mutableStateOf(false)
         private set
 
+    init {
+        SessionStore.load()?.let { (token, user) ->
+            TokenStore.token = token
+            currentUser = user
+        }
+    }
+
     fun login(username: String, password: String) {
         viewModelScope.launch {
             loading = true
