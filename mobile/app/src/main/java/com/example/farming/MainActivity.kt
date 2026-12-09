@@ -143,9 +143,7 @@ class MainActivity : ComponentActivity() {
                                             NotificationsScreen(notifications)
                                         }
                                         else -> {
-                                            Text("Logged in as " + user.username)
-                                            Button(onClick = { auth.logout() }) { Text("Log out") }
-                                            ProfileScreen(user, profile)
+                                            ProfileScreen(user, profile) { auth.logout() }
                                             DashboardScreen(dashboard, user.id)
                                             SearchScreen(
                                                 search,
@@ -154,7 +152,7 @@ class MainActivity : ComponentActivity() {
                                                 { farm.visit(it); tab = 2 }
                                             )
                                             Button(onClick = { health.check() }) {
-                                                Text("Check services")
+                                                Text("🩺 Check services")
                                             }
                                             health.results.entries.forEach {
                                                 Text(it.key + ": " + it.value)
