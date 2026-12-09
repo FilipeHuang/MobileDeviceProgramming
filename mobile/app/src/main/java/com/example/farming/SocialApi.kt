@@ -20,6 +20,12 @@ data class CommentIn(val text: String)
 
 data class RatingIn(val stars: Int)
 
+data class RatingHistogram(
+    val histogram: Map<String, Int> = emptyMap(),
+    val count: Int = 0,
+    val average: Double = 0.0
+)
+
 interface SocialApi {
 
     @PUT("posts/{id}/like")
@@ -30,6 +36,9 @@ interface SocialApi {
 
     @PUT("posts/{id}/rating")
     suspend fun rate(@Path("id") id: Int, @Body body: RatingIn)
+
+    @GET("users/{id}/ratings")
+    suspend fun userRatings(@Path("id") id: Int): RatingHistogram
 
     @GET("posts/{id}/comments")
     suspend fun comments(@Path("id") id: Int): List<Comment>
