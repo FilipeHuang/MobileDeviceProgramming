@@ -11,8 +11,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
@@ -53,37 +60,75 @@ class MainActivity : ComponentActivity() {
                     } else if (user == null) {
                         AuthScreen(auth)
                     } else {
-                        Column(
-                            modifier = Modifier
-                                .padding(24.dp)
-                                .verticalScroll(rememberScrollState())
-                        ) {
-                            Text("Logged in as " + user.username)
-                            Button(onClick = { auth.logout() }) { Text("Log out") }
-                            FarmScreen(farm, user.id)
-                            TradesScreen(trades, user.id)
-                            MessagingScreen(messaging, user.id)
-                            NotificationsScreen(notifications)
-                            ProfileScreen(user, profile)
-                            DashboardScreen(dashboard, user.id)
-                            SearchScreen(
-                                search,
-                                user.id,
-                                { messaging.openThread(it) },
-                                { farm.visit(it) }
-                            )
-                            FavoritesScreen(favorites, user.id)
-                            SharesScreen(shares, user.id)
-                            FeedScreen(
-                                feed,
-                                social,
-                                user.id,
-                                favorites = favorites,
-                                shares = shares
-                            )
-                            Button(onClick = { health.check() }) { Text("Check services") }
-                            health.results.entries.forEach {
-                                Text(it.key + ": " + it.value)
+                        var tab by rememberSaveable { mutableIntStateOf(0) }
+                        val tabs = listOf(
+                            "🏠" to "Feed",
+                            "⭐" to "Library",
+                            "🌾" to "Farm",
+                            "💬" to "Inbox",
+                            "👤" to "Profile"
+                        )
+                        Scaffold(
+                            bottomBar = {
+                                NavigationBar {
+                                    tabs.forEachIndexed { index, item ->
+                                        NavigationBarItem(
+                                            selected = tab == index,
+                                            onClick = { tab = index },
+                                            icon = { Text(item.first) },
+                                            label = { Text(item.second) }
+                                        )
+                                    }
+                                }
+                            }
+                        ) { innerPadding ->
+                            Column(
+                                modifier = Modifier
+                                    .padding(innerPadding)
+                                    .padding(horizontal = 16.dp)
+                                    .verticalScroll(rememberScrollState())
+                            ) {
+                                when (tab) {
+                                    0 -> {
+                                        FeedScreen(
+                                            feed,
+                                            social,
+                                            user.id,
+                                            favorites = favorites,
+                                            shares = shares
+                                        )
+                                    }
+                                    1 -> {
+                                        FavoritesScreen(favorites, user.id)
+                                        SharesScreen(shares, user.id)
+                                    }
+                                    2 -> {
+                                        FarmScreen(farm, user.id)
+                                        TradesScreen(trades, user.id)
+                                    }
+                                    3 -> {
+                                        MessagingScreen(messaging, user.id)
+                                        NotificationsScreen(notifications)
+                                    }
+                                    else -> {
+                                        Text("Logged in as " + user.username)
+                                        Button(onClick = { auth.logout() }) { Text("Log out") }
+                                        ProfileScreen(user, profile)
+                                        DashboardScreen(dashboard, user.id)
+                                        SearchScreen(
+                                            search,
+                                            user.id,
+                                            { messaging.openThread(it) },
+                                            { farm.visit(it) }
+                                        )
+                                        Button(onClick = { health.check() }) {
+                                            Text("Check services")
+                                        }
+                                        health.results.entries.forEach {
+                                            Text(it.key + ": " + it.value)
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
