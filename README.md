@@ -25,12 +25,7 @@ docker compose up -d --build
 
 Health check: 
 ```
-curl http://localhost:8001/health
-curl http://localhost:8002/health
-curl http://localhost:8003/health
-curl http://localhost:8004/health
-curl http://localhost:8005/health
-curl http://localhost:8006/health
+for %p in (8001 8002 8003 8004 8005 8006) do curl http://localhost:%p/health
 ```
 
 ## Run the app
