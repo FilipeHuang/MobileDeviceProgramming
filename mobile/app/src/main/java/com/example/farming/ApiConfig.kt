@@ -1,7 +1,9 @@
 package com.example.farming
 
 object ApiConfig {
-    private const val HOST = "localhost"
+    // 10.0.2.2 is the Android emulator's alias for the computer running Docker.
+    // For a physical phone connected by USB, change it to "localhost" and run adb-reverse.bat.
+    private const val HOST = "10.0.2.2"
 
     val services: Map<String, String> = linkedMapOf(
         "users" to "http://$HOST:8001/",

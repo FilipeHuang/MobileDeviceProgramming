@@ -18,31 +18,42 @@ Services call each other only for best-effort side effects (notifications, score
 
 ## Start the back end
 
+Requires Docker Desktop. From the project root (Windows cmd), create the environment file:
+
 ```
-copy .env.example .env      # then set JWT_SECRET and INTERNAL_KEY
+copy .env.example .env
+```
+
+The default values in `.env` work as they are (change them for any real deployment). Then start all services:
+
+```
 docker compose up -d --build
 ```
 
-Health check: 
+Health check (Windows cmd). Each service must answer `{"status":"ok"}`:
+
 ```
 for %p in (8001 8002 8003 8004 8005 8006) do curl http://localhost:%p/health
 ```
 
-## Run the app
+## Run the app (Android emulator)
 
-1. Open `mobile` in Android Studio and start an emulator or connect a phone.
-2. Forward the ports so the app reaches the services on your computer:
+1. Open the `mobile` folder in Android Studio.
+2. Start an emulator (Device Manager) and press Run.
 
-```
-adb reverse tcp:8001 tcp:8001
-adb reverse tcp:8002 tcp:8002
-adb reverse tcp:8003 tcp:8003
-adb reverse tcp:8004 tcp:8004
-adb reverse tcp:8005 tcp:8005
-adb reverse tcp:8006 tcp:8006
-```
+The app reaches the services through `10.0.2.2` (the emulator's alias for your computer), so no extra setup or `adb` command is needed.
 
-3. Run the `app` configuration.
+## Run the app on a physical phone (optional)
+
+1. Enable USB debugging on the phone and connect it with a USB cable.
+2. In `mobile/app/src/main/java/com/example/farming/ApiConfig.kt` set `HOST = "localhost"`.
+3. Double-click `adb-reverse.bat` in the project root. It finds `adb` automatically.
+4. Press Run in Android Studio and pick the phone.
+
+## Troubleshooting
+
+- "Failed to connect": run `docker compose ps` and make sure all six services are Up.
+- On the emulator, `ApiConfig.kt` must use `HOST = "10.0.2.2"`.
 
 ## Test accounts
 
