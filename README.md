@@ -16,49 +16,34 @@ Android app (Kotlin, Jetpack Compose, MVVM) with six REST micro-services in Dock
 Every service has its own code, Docker image, REST API and SQLite database (`./data/<service>`).
 Services call each other only for best-effort side effects (notifications, score updates).
 
-## Start the back end
+## 1. Start the back end
 
 Requires Docker Desktop. From the project root (Windows cmd), create the environment file:
 
-```
-copy .env.example .env
-```
+    copy .env.example .env
 
 The default values in `.env` work as they are (change them for any real deployment). Then start all services:
 
-```
-docker compose up -d --build
-```
+    docker compose up -d --build
 
 Health check (Windows cmd). Each service must answer `{"status":"ok"}`:
 
-```
-for %p in (8001 8002 8003 8004 8005 8006) do curl http://localhost:%p/health
-```
+    for %p in (8001 8002 8003 8004 8005 8006) do curl http://localhost:%p/health
 
-## Run the app (Android emulator)
+## 2. Run the app on the Android emulator
 
-1. Open the `mobile` folder in Android Studio.
-2. Start an emulator (Device Manager) and press Run.
-
-The app reaches the services through `10.0.2.2` (the emulator's alias for your computer), so no extra setup or `adb` command is needed.
-
-## Run the app on a physical phone (optional)
-
-1. Enable USB debugging on the phone and connect it with a USB cable.
-2. In `mobile/app/src/main/java/com/example/farming/ApiConfig.kt` set `HOST = "localhost"`.
-3. Double-click `adb-reverse.bat` in the project root. It finds `adb` automatically.
-4. Press Run in Android Studio and pick the phone.
+1. Open the `mobile` folder in Android Studio and start an emulator (Device Manager). Wait until it has fully booted.
+2. Double-click `adb-reverse.bat` in the project root. It finds `adb` automatically and forwards ports 8001-8006 from the emulator to your computer. It must list six `tcp:800x` entries. You do not need to run it again when you rebuild the app, only when the emulator restarts.
+3. Press Run in Android Studio.
 
 ## Troubleshooting
 
-- "Failed to connect": run `docker compose ps` and make sure all six services are Up.
-- On the emulator, `ApiConfig.kt` must use `HOST = "10.0.2.2"`.
+- "Failed to connect to localhost": run `adb-reverse.bat` again (the emulator must be running).
+- Still failing: run `docker compose ps` and make sure all six services are Up.
 
 ## Test accounts
 
-Register `alice` and `bob` in the app (or use the accounts you already created), then try: alice follows bob, bob publishes a post, alice sees the notification in Inbox > Activity log.
-
+Register `alice` and `bob` in the app (or use the accounts you already created), then try: alice follows bob, bob publishes a post, alice sees the notification in Inbox > Activity log.(password for both is `secret123`)
 ## Features
 
 - Visitors: browse and search posts, search users, open public profiles.
