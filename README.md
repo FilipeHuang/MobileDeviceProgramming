@@ -23,7 +23,15 @@ copy .env.example .env      # then set JWT_SECRET and INTERNAL_KEY
 docker compose up -d --build
 ```
 
-Health check: `http://localhost:8001/health` ... `http://localhost:8006/health`.
+Health check: 
+```
+http://localhost:8001/health
+http://localhost:8002/health
+http://localhost:8003/health
+http://localhost:8004/health
+http://localhost:8005/health
+http://localhost:8006/health
+```
 
 ## Run the app
 
